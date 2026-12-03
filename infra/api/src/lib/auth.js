@@ -27,6 +27,32 @@ function signToken(user) {
     return { token, expiresAt: new Date(exp * 1000) };
 }
 
+// Login com 2FA, passo 1 -> passo 2. Depois da password certa, a API ainda não dá a sessão:
+// devolve este "desafio", um JWT de 5 minutos que só prova que a password já foi verificada.
+// No passo 2 o browser envia-o junto com o código da app. Como é assinado com o JWT_SECRET,
+// a api2 aceita um desafio emitido pela api1 (não há estado em memória entre os dois passos).
+// O campo typ impede que seja usado como token de sessão (ver authenticate).
+const CHALLENGE_TTL = '5m';
+
+function signChallenge(user) {
+    return jwt.sign(
+        { sub: String(user.usr_id), tv: user.usr_token_version, typ: '2fa' },
+        config.jwt.secret,
+        { expiresIn: CHALLENGE_TTL },
+    );
+}
+
+// Devolve { userId, tv } de um desafio válido, ou lança 401.
+function verifyChallenge(challenge) {
+    try {
+        const p = jwt.verify(String(challenge || ''), config.jwt.secret);
+        if (p.typ !== '2fa') throw new Error('não é um desafio 2FA');
+        return { userId: Number(p.sub), tv: p.tv };
+    } catch {
+        throw new HttpError(401, 'O pedido de login expirou. Inicia sessão novamente.');
+    }
+}
+
 function bearer(req) {
     const h = req.headers.authorization || '';
     const m = /^Bearer\s+(.+)$/i.exec(h);
@@ -46,6 +72,8 @@ async function authenticate(req) {
         }
         throw new HttpError(401, 'Token inválido.');
     }
+    // Um desafio 2FA (typ: '2fa') não é uma sessão: só serve para o /api/auth/login_2fa.
+    if (payload.typ) throw new HttpError(401, 'Token inválido.');
 
     const { rows } = await db.read(
         `select u.usr_id, u.usr_name, u.usr_email, u.usr_role, u.usr_token_version,
@@ -68,4 +96,4 @@ const requireAuth = (req, res, next) =>
         })
         .catch(next);
 
-module.exports = { signToken, requireAuth, authenticate };
+module.exports = { signToken, signChallenge, verifyChallenge, requireAuth, authenticate };

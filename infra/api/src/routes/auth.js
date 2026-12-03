@@ -1,8 +1,9 @@
-// /api/auth/*  (register.php, login.php, logout.php, logout_all.php)
+// /api/auth/*  (register.php, login.php, login_2fa.php, logout.php, logout_all.php)
 const express = require('express');
 const users = require('../services/users');
 const tokens = require('../services/tokens');
-const { signToken, requireAuth } = require('../lib/auth');
+const twofa = require('../services/twofa');
+const { signToken, signChallenge, verifyChallenge, requireAuth } = require('../lib/auth');
 const { HttpError, fail, str } = require('../lib/http');
 const { post } = require('./_util');
 
@@ -41,16 +42,10 @@ post(router, '/register', async (req, res) => {
     res.json({ status: 'success', message: `Bem vindo a NextBid! Ganhaste ${xp} XP de bónus.`, xp });
 });
 
-post(router, '/login', async (req, res) => {
-    const email = str(req.body && req.body.email).trim();
-    const password = str(req.body && req.body.password);
-    if (!email || !password) throw fail('Email e password obrigatórios.');
-
-    const u = await users.verifyCredentials(email, password);
-    if (!u) throw new HttpError(401, 'Credenciais inválidas. Tente novamente.');
-
+// Resposta de um login bem-sucedido (igual com ou sem 2FA)
+function sessionResponse(u) {
     const { token, expiresAt } = signToken(u);
-    res.json({
+    return {
         status: 'success',
         token,
         expires_at: expiresAt,
@@ -64,7 +59,44 @@ post(router, '/login', async (req, res) => {
             location: u.usr_location,
             wallet: Number(u.usr_balance || 0),
         },
-    });
+    };
+}
+
+// Login, passo 1: email + password. Sem 2FA, devolve logo a sessão. Com 2FA ativa, devolve
+// status '2fa_required' e um desafio de 5 minutos; a sessão só é dada no passo 2.
+post(router, '/login', async (req, res) => {
+    const email = str(req.body && req.body.email).trim();
+    const password = str(req.body && req.body.password);
+    if (!email || !password) throw fail('Email e password obrigatórios.');
+
+    const u = await users.verifyCredentials(email, password);
+    if (!u) throw new HttpError(401, 'Credenciais inválidas. Tente novamente.');
+
+    if (u.usr_2fa_enabled) {
+        return res.json({
+            status: '2fa_required',
+            message: 'Introduz o código de 6 dígitos da tua app de autenticação.',
+            challenge: signChallenge(u),
+        });
+    }
+    res.json(sessionResponse(u));
+});
+
+// Login, passo 2 (só com 2FA): desafio do passo 1 + código da app de autenticação.
+post(router, '/login_2fa', async (req, res) => {
+    const { userId, tv } = verifyChallenge(req.body && req.body.challenge);
+    const code = str(req.body && req.body.code).trim();
+    if (!code) throw fail('Indica o código de 6 dígitos.');
+
+    const u = await users.getById(userId);
+    // tv diferente = a password mudou (ou houve "terminar todas as sessões") depois do passo 1
+    if (!u || !u.usr_2fa_enabled || u.usr_token_version !== tv) {
+        throw new HttpError(401, 'O pedido de login expirou. Inicia sessão novamente.');
+    }
+
+    const r = await twofa.verifyCode(userId, code);
+    if (!r.ok) throw new HttpError(401, r.message);
+    res.json(sessionResponse(u));
 });
 
 // Logout desta sessão: o token fica revogado (PostgreSQL) até à data em que expiraria.

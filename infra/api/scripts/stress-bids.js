@@ -1,6 +1,6 @@
 const { createClient } = require('./lib/client');
 
-const BASE = process.argv[2] || 'http://localhost:8080';
+const BASE = process.argv[2] || 'https://localhost:8080';
 const USERS = Number(process.argv[3] || 8);
 const BIDS = Number(process.argv[4] || 200);
 const PARALLEL = Number(process.argv[5] || 50); // pedidos em simultâneo

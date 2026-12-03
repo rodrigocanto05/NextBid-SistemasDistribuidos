@@ -130,3 +130,8 @@
     transition: background var(--t-base), border-color var(--t-base);
 }
 .btn--outline:hover { background: var(--gold-faint); border-color: var(--gold); }
+
+/* O display: flex de cima anulava o atributo hidden (usado no passo do código 2FA do login) */
+.auth-card__form[hidden] {
+    display: none;
+}

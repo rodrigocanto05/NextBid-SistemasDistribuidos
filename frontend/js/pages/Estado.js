@@ -182,8 +182,8 @@
       'docker compose kill redis',
       'docker compose start redis',
       '# Carga',
-      'docker compose exec -T api1 node scripts/stress-bids.js http://nginx 8 300 20',
-      'docker compose exec -T api1 node scripts/bench-hot-auction.js http://nginx 20 900 40 50',
+      'docker compose exec -T api1 node scripts/stress-bids.js https://nginx 8 300 20',
+      'docker compose exec -T api1 node scripts/bench-hot-auction.js https://nginx 20 900 40 50',
     ].join('\n');
   }
 

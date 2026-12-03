@@ -1,8 +1,9 @@
-// /api/user/*  (perfil, fotografia, notificações)
+// /api/user/*  (perfil, password, 2FA, fotografia, notificações)
 const express = require('express');
 const users = require('../services/users');
+const twofa = require('../services/twofa');
 const notifications = require('../services/notifications');
-const { requireAuth } = require('../lib/auth');
+const { requireAuth, signToken } = require('../lib/auth');
 const { HttpError, fail, int, str } = require('../lib/http');
 const uploads = require('../lib/uploads');
 const { post, get } = require('./_util');
@@ -24,6 +25,7 @@ get(router, '/profile', requireAuth, async (req, res) => {
         delete profile.usr_email;
         delete profile.usr_balance;
         delete profile.usr_birthdate;
+        delete profile.usr_2fa_enabled;
     }
     res.json({ status: 'success', data: profile });
 });
@@ -32,18 +34,63 @@ post(router, '/update_profile', requireAuth, async (req, res) => {
     const b = req.body || {};
     const email = b.email !== undefined && EMAIL_RE.test(str(b.email).trim()) ? str(b.email).trim() : '';
     const password = str(b.password);
+    const currentPassword = str(b.current_password);
     const bio = stripTags(str(b.bio)).trim();
     const location = stripTags(str(b.location)).trim();
     const name = stripTags(str(b.name)).trim();
 
     if (!email && !password && !bio && !location && !name) throw fail('Indica pelo menos um campo para atualizar.');
-    if (password && password.length < 8) throw fail('A password deve ter no mínimo 8 caracteres.');
+    if (password) {
+        if (password.length < 8) throw fail('A password deve ter no mínimo 8 caracteres.');
+        if (Buffer.byteLength(password) > 72) throw fail('A password não pode exceder 72 caracteres.');
+        // Mudar a password exige a atual: quem apanhar uma sessão aberta (ex.: um computador
+        // esquecido com o site aberto) não consegue trocar a password e ficar com a conta.
+        if (!currentPassword) throw fail('Indica a password atual para a alterar.');
+        if (!(await users.checkPassword(req.user.id, currentPassword))) throw fail('A password atual está incorreta.');
+        if (password === currentPassword) throw fail('A nova password tem de ser diferente da atual.');
+    }
     if (name && (name.length < 2 || name.length > 80)) throw fail('Nome deve ter entre 2 e 80 caracteres.');
     if (bio && (bio.length < 10 || bio.length > 500)) throw fail('Bio deve ter entre 10 e 500 caracteres.');
     if (location && location.length > 120) throw fail('Localização demasiado longa.');
 
-    await users.updateProfile(req.user.id, { name, email, password, bio, location });
+    const updated = await users.updateProfile(req.user.id, { name, email, password, bio, location });
+
+    // Com a password nova, todas as sessões antigas deixam de valer (incluindo esta).
+    // Esta recebe já um token novo, para a pessoa continuar com sessão iniciada.
+    if (password && updated) {
+        const { token, expiresAt } = signToken(updated);
+        return res.json({
+            status: 'success',
+            message: 'Password alterada. As outras sessões foram terminadas.',
+            token,
+            expires_at: expiresAt,
+        });
+    }
     res.json({ status: 'success', message: 'Dados atualizados com sucesso!' });
+});
+
+// ── Autenticação de dois fatores (2FA) ──────────────────────────────────
+// 1. twofa_setup: gera o segredo e devolve o código QR (a 2FA ainda não fica ativa)
+// 2. twofa_enable: com o primeiro código da app, confirma e ativa
+// 3. twofa_disable: com a password e um código, desativa
+post(router, '/twofa_setup', requireAuth, async (req, res) => {
+    const { secret, otpauth, qr } = await twofa.setup(req.user.id, req.user.email);
+    res.json({ status: 'success', secret, otpauth, qr });
+});
+
+post(router, '/twofa_enable', requireAuth, async (req, res) => {
+    const code = str(req.body && req.body.code).trim();
+    if (!code) throw fail('Indica o código de 6 dígitos.');
+    await twofa.enable(req.user.id, code);
+    res.json({ status: 'success', message: 'Autenticação de dois fatores ativada.' });
+});
+
+post(router, '/twofa_disable', requireAuth, async (req, res) => {
+    const password = str(req.body && req.body.password);
+    const code = str(req.body && req.body.code).trim();
+    if (!password || !code) throw fail('Indica a password e o código de 6 dígitos.');
+    await twofa.disable(req.user.id, password, code);
+    res.json({ status: 'success', message: 'Autenticação de dois fatores desativada.' });
 });
 
 // ── Fotografia ───────────────────────────────────────────────────────────

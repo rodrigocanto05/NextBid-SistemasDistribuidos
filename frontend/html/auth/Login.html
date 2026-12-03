@@ -53,6 +53,21 @@
                 <button type="submit" class="auth-card__btn">Entrar</button>
             </form>
 
+            <!-- Passo 2 (só para contas com autenticação de dois fatores) -->
+            <form id="Login2FA" class="auth-card__form" hidden>
+                <p class="auth-card__title">Verificação em dois passos</p>
+                <div class="form-group">
+                    <label for="codigo-2fa">Código da app de autenticação</label>
+                    <input type="text" id="codigo-2fa" inputmode="numeric" autocomplete="one-time-code"
+                        pattern="[0-9]{6}" maxlength="6" placeholder="123456" required>
+                </div>
+
+                <p class="auth-card__error" id="login-2fa-erro"></p>
+
+                <button type="submit" class="auth-card__btn">Confirmar</button>
+                <button type="button" class="btn--outline" id="login-2fa-voltar">← Voltar</button>
+            </form>
+
             <p class="auth-card__link">
                 Ainda não tens conta? <a href="Register.html">Registar →</a>
             </p>
@@ -65,7 +80,7 @@
     </footer>
 
     <script src="../../js/shared/Helpers.js?v=9"></script>
-    <script src="../../js/pages/auth/Login.js?v=8"></script>
+    <script src="../../js/pages/auth/Login.js?v=9"></script>
 
 </body>
 

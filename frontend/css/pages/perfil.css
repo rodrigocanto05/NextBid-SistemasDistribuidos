@@ -445,6 +445,70 @@
     margin: 28px 0;
 }
 
+/* Autenticação de dois fatores */
+.pf-2fa {
+    display: grid;
+    gap: 14px;
+    max-width: 560px;
+}
+
+.pf-2fa__state {
+    font-weight: 600;
+}
+
+.pf-2fa__state--on {
+    color: var(--success);
+}
+
+.pf-2fa__text {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.5;
+}
+
+.pf-2fa__steps {
+    margin: 0;
+    padding-left: 20px;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    line-height: 1.6;
+    list-style: decimal;
+}
+
+/* Fundo branco: as apps leem melhor o QR com contraste máximo */
+.pf-2fa__qr {
+    background: #fff;
+    padding: 8px;
+    border-radius: var(--radius-md);
+    width: 220px;
+    height: 220px;
+}
+
+.pf-2fa__secret {
+    display: inline-block;
+    margin-top: 4px;
+    padding: 4px 8px;
+    border-radius: var(--radius-md);
+    background: var(--bg-deep);
+    border: 1px solid var(--gold-border);
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    letter-spacing: 0.08em;
+    word-break: break-all;
+    user-select: all;
+}
+
+/* O display: flex/grid destas classes anulava o atributo hidden */
+.pf-form__group[hidden],
+.pf-2fa [hidden] {
+    display: none;
+}
+
+.pf-2fa .pf-form__actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
 @media (max-width: 900px) {
     .pf-hero {
         grid-template-columns: 1fr;
