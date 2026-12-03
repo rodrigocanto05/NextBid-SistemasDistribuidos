@@ -83,6 +83,9 @@ x-pg: &pg
     REPLICATION_PASSWORD: ${PG_REPLICATION_PASSWORD:?define PG_REPLICATION_PASSWORD no .env}
     APP_DB_USER: nextbid
     APP_DB_PASSWORD: ${DB_PASSWORD}
+    # Utilizador só de leitura da componente de IA (migração 003; repositório NextBid-IA)
+    IA_DB_USER: nextbid_ia
+    IA_DB_PASSWORD: ${IA_DB_PASSWORD:-muda-esta-password-ia}
     PG_NODES: pg-primary,pg-replica1,pg-replica2
   healthcheck:
     test: [ "CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d nextbid" ]

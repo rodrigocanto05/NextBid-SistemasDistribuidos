@@ -28,6 +28,7 @@ As versões em alta resolução (JPEG, 3000 px ou mais) estão em `../02_Imagens
 | Mensagens | RabbitMQ | Fila `notifications` (quorum queue) com os eventos dos lances, e uma fila de mensagens falhadas (DLQ). |
 | Processamento assíncrono | 2 × Worker Node.js | Tratam os efeitos de cada lance: notificações, pontos de experiência e mensagem no chat. |
 | Base de dados | PostgreSQL 17 (1 principal + 2 réplicas) | Replicação síncrona: cada lance só é confirmado depois de pelo menos uma réplica o guardar. Failover automático: se o principal falhar, a réplica mais atualizada é promovida. |
+| Inteligência Artificial | 2 × serviço `ia-fraude` (Python) | Recebe cada lance por uma fila própria do RabbitMQ, classifica-o com um Isolation Forest e guarda os alertas no esquema `ia` do PostgreSQL. Painel só para administradores em `https://localhost:8080/ia/`. Código no repositório [NextBid-IA](https://github.com/rodrigocanto05/NextBid-IA). |
 
 Todos os componentes correm em contentores Docker (`infra/docker/docker-compose.yml`).
 
@@ -84,10 +85,13 @@ O esquema completo está em `infra/postgres/init/01_schema.sql` e `infra/postgre
 
 ---
 
-## 5. Repositório Git
-https://github.com/rodrigocanto05/NextBid-SistemasDistribuidos
+## 5. Repositórios Git
+* **Sistema distribuído (site, API, base de dados, infraestrutura):**
+  https://github.com/rodrigocanto05/NextBid-SistemasDistribuidos
+* **Componente de Inteligência Artificial (serviço `ia-fraude`, modelo e testes):**
+  https://github.com/rodrigocanto05/NextBid-IA
 
-O `README.md` do repositório explica como pôr o sistema a correr e como repetir os testes de falha.
+O `README.md` de cada repositório explica como pôr o sistema a correr e como repetir os testes.
 
 ---
 

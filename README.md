@@ -10,6 +10,10 @@ A documentação do projeto (memória descritiva, imagens, documentação técni
 [`Projeto_NextBid/`](Projeto_NextBid/). Relatório da 2.ª entrega:
 [`relatorio_2a_entrega.md`](Projeto_NextBid/05_Artefactos/relatorio_2a_entrega.md).
 
+A componente de **Inteligência Artificial** (deteção de lances fraudulentos com Isolation Forest)
+está num repositório próprio: **[NextBid-IA](https://github.com/rodrigocanto05/NextBid-IA)**.
+Ver a secção [Inteligência Artificial](#inteligência-artificial-nextbid-ia).
+
 ---
 
 ## Arquitetura
@@ -25,6 +29,7 @@ Todos os componentes correm em contentores Docker, com redundância em cada cama
 | Mensagens | RabbitMQ | 1 | Fila `notifications` (quorum queue) com fila de mensagens falhadas (DLQ). |
 | Tempo real | Redis | 1 | Leva os eventos de tempo real de uma API para a outra. |
 | Dados | PostgreSQL 17 | 3 (1 principal + 2 réplicas) | Replicação síncrona (`ANY 1`) e **failover automático**. |
+| Inteligência Artificial | Serviço `ia-fraude` (Python) | 2 | Analisa cada lance (Isolation Forest) e marca os suspeitos. Repositório [NextBid-IA](https://github.com/rodrigocanto05/NextBid-IA). |
 
 Mecanismos principais:
 
@@ -61,6 +66,7 @@ docker compose ps             # esperar ~1 min: tudo "Up" / "healthy"
 | https://localhost:8081 | Site (Nginx 2) |
 | https://localhost:8080/estado | Página **Estado da arquitetura**: estado de cada componente em tempo real |
 | http://localhost:15672 | Consola do RabbitMQ (utilizador `nextbid`, password do `.env`) |
+| https://localhost:8080/ia/ | Painel da IA, só administradores (com o [NextBid-IA](https://github.com/rodrigocanto05/NextBid-IA) a correr) |
 
 Contas de teste (todas com a password **`nextbid123`**): `rodrigocanto@hotmail.com`,
 `rodrigodaibert@hotmail.com`, `mf2006@gmail.com`, `sandra@hotmail.com`, entre outras.
@@ -98,6 +104,38 @@ nó principal (normalmente o `pg-primary`; ver a página `/estado`):
 ```bash
 docker compose exec -T pg-primary bash /scripts/migrate.sh
 ```
+
+---
+
+## Inteligência Artificial (NextBid-IA)
+
+Repositório: **https://github.com/rodrigocanto05/NextBid-IA** (serviço `ia-fraude`, em Python).
+
+A IA deteta lances fraudulentos (rajadas de lances, saltos de preço, *shill bidding* e contas
+novas) com um **Isolation Forest** (scikit-learn), treinado com dados sintéticos. Funciona ao lado
+do NextBid, sem mexer no caminho do lance:
+
+- recebe uma cópia de cada evento `bid.placed` numa fila própria do RabbitMQ (`ia-fraude`), ligada
+  à mesma exchange que os workers usam;
+- calcula as features do lance com `SELECT` ao PostgreSQL e classifica-o;
+- guarda os resultados no esquema `ia` do PostgreSQL (replicado), com o utilizador `nextbid_ia`,
+  que só pode ler as colunas de que precisa (migração
+  [`003_ia_fraude.sql`](infra/postgres/migrations/003_ia_fraude.sql));
+- corre em 2 instâncias: se uma falhar, a outra continua; com a IA toda desligada, os lances ficam
+  na fila e são analisados quando ela volta.
+
+O painel dos alertas abre-se pelos Nginx, em HTTPS: **https://localhost:8080/ia/**. Só
+administradores (ex.: `rodrigocanto@hotmail.com`); um utilizador normal recebe "sem permissão".
+
+```bash
+# 1. NextBid a correr (nesta pasta). Base de dados criada antes da migração 003:
+docker compose exec -T pg-primary bash /scripts/migrate.sh
+# 2. Na pasta do NextBid-IA (ao lado desta):
+cp .env.example .env            # mesmos valores do .env do NextBid
+docker compose up -d --build
+```
+
+Instruções completas e testes no [README do NextBid-IA](https://github.com/rodrigocanto05/NextBid-IA#readme).
 
 ---
 
@@ -148,6 +186,7 @@ Abrir o link que aparece (e `<link>/estado` ao lado) e seguir os passos 1 a 8 ac
 | Falha dos workers | `docker compose kill worker1 worker2` | Os lances continuam; os eventos ficam na fila `notifications` até os workers voltarem. | `docker compose start worker1 worker2` |
 | Falha do RabbitMQ | `docker compose kill rabbitmq` | Os lances continuam; os eventos ficam guardados no outbox (PostgreSQL) e são publicados por ordem quando o broker volta. | `docker compose start rabbitmq` |
 | Falha do Redis | `docker compose kill redis` | Os lances continuam; o tempo real entre as duas APIs para até o Redis voltar. | `docker compose start redis` |
+| Falha de uma instância da IA | `docker stop nextbid-ia-ia-fraude-1` | A outra instância continua a analisar os lances e o painel continua a abrir. | `docker start nextbid-ia-ia-fraude-1` |
 
 Para ver as decisões do failover da base de dados:
 
@@ -170,8 +209,8 @@ docker compose exec -T api1 node scripts/stress-bids.js https://nginx 8 300 20
 |---|---|
 | `frontend/` | Site (HTML, CSS, JavaScript), incluindo a página `/estado` |
 | `infra/api/` | API e workers em Node.js (Express, Socket.IO, RabbitMQ) |
-| `infra/postgres/` | Arranque dos nós, esquema, dados de teste, vigia de failover (`watchdog.sh`) e failover manual (`failover.sh`) |
-| `infra/nginx/` | Configuração dos Nginx (HTTPS, balanceamento, afinidade, deteção de falhas); `certs/` é gerada no arranque |
+| `infra/postgres/` | Arranque dos nós, esquema, dados de teste, migrações (incluindo o utilizador da IA), vigia de failover (`watchdog.sh`) e failover manual (`failover.sh`) |
+| `infra/nginx/` | Configuração dos Nginx (HTTPS, balanceamento, afinidade, deteção de falhas, painel da IA em `/ia/`); `certs/` é gerada no arranque |
 | `infra/rabbitmq/` | Configuração do RabbitMQ |
 | `infra/seed-uploads/` | Imagens dos leilões de teste |
 | `infra/docker/` | `docker-compose.yml` com todos os serviços (o `compose.yaml` da raiz inclui-o, por isso os comandos correm na raiz) |

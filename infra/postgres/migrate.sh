@@ -30,7 +30,9 @@ for f in $(ls "$DIR"/*.sql | sort); do
     fi
     echo "migração $v"
     tr -d '\r' < "$f" > /tmp/migration.sql   # protege contra fins de linha CRLF (clone no Windows)
-    "${PSQL[@]}" -v app_user="${APP_DB_USER:-nextbid}" --single-transaction \
+    "${PSQL[@]}" -v app_user="${APP_DB_USER:-nextbid}" \
+        -v ia_user="${IA_DB_USER:-nextbid_ia}" -v ia_password="${IA_DB_PASSWORD:?define IA_DB_PASSWORD no .env}" \
+        --single-transaction \
         -f /tmp/migration.sql \
         -c "insert into schema_migration (version) values ('$v')"
     applied=$((applied + 1))
