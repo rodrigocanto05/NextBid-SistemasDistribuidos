@@ -230,7 +230,12 @@
           <div class="pf-form__group">
             <label class="pf-form__label" for="pf-edit-password">Nova password</label>
             <input class="pf-form__input" type="password" id="pf-edit-password"
-              placeholder="Deixa em branco para manter" />
+              placeholder="Deixa em branco para manter" autocomplete="new-password" />
+          </div>
+          <div class="pf-form__group" id="pf-current-password-group" hidden>
+            <label class="pf-form__label" for="pf-current-password">Password atual</label>
+            <input class="pf-form__input" type="password" id="pf-current-password"
+              placeholder="Obrigatória para mudar a password" autocomplete="current-password" />
           </div>
           <div class="pf-form__group">
             <label class="pf-form__label" for="pf-edit-location">Localização</label>
@@ -247,6 +252,69 @@
           </div>
           <p class="pf-small-msg" id="pf-update-msg"></p>
         </form>
+
+        <hr class="pf-divider" />
+
+        <!-- Autenticação de dois fatores (2FA) -->
+        <h2 class="pf-panel__title">Autenticação de dois fatores</h2>
+        <div class="pf-2fa" id="pf-2fa">
+          <p class="pf-2fa__state" id="pf-2fa-state">A verificar…</p>
+
+          <!-- 2FA desligada -->
+          <div id="pf-2fa-off" hidden>
+            <p class="pf-2fa__text">
+              Além da password, o login passa a pedir um código de 6 dígitos gerado no telemóvel por uma
+              app de autenticação (Google Authenticator, Microsoft Authenticator, Authy, …).
+            </p>
+            <button type="button" class="btn btn--primary" id="pf-2fa-start">Ativar 2FA</button>
+          </div>
+
+          <!-- Configuração: QR + primeiro código -->
+          <div id="pf-2fa-setup" hidden>
+            <ol class="pf-2fa__steps">
+              <li>Abre a app de autenticação e lê este código QR.</li>
+              <li>Escreve o código de 6 dígitos que aparece na app.</li>
+            </ol>
+            <img class="pf-2fa__qr" id="pf-2fa-qr" alt="Código QR para a app de autenticação" width="220" height="220" />
+            <p class="pf-2fa__text">
+              Não consegues ler o QR? Escreve esta chave na app:
+              <code class="pf-2fa__secret" id="pf-2fa-secret"></code>
+            </p>
+            <form id="pf-2fa-enable-form" class="pf-form">
+              <div class="pf-form__group">
+                <label class="pf-form__label" for="pf-2fa-enable-code">Código da app</label>
+                <input class="pf-form__input" type="text" id="pf-2fa-enable-code" inputmode="numeric"
+                  autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="123456" required />
+              </div>
+              <div class="pf-form__actions">
+                <button type="submit" class="btn btn--primary">Confirmar e ativar</button>
+                <button type="button" class="btn btn--outline" id="pf-2fa-cancel">Cancelar</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- 2FA ativa -->
+          <div id="pf-2fa-on" hidden>
+            <p class="pf-2fa__text">Para desativar, confirma com a tua password e um código da app.</p>
+            <form id="pf-2fa-disable-form" class="pf-form">
+              <div class="pf-form__group">
+                <label class="pf-form__label" for="pf-2fa-disable-password">Password</label>
+                <input class="pf-form__input" type="password" id="pf-2fa-disable-password"
+                  autocomplete="current-password" required />
+              </div>
+              <div class="pf-form__group">
+                <label class="pf-form__label" for="pf-2fa-disable-code">Código da app</label>
+                <input class="pf-form__input" type="text" id="pf-2fa-disable-code" inputmode="numeric"
+                  autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="123456" required />
+              </div>
+              <div class="pf-form__actions">
+                <button type="submit" class="btn btn--danger">Desativar 2FA</button>
+              </div>
+            </form>
+          </div>
+
+          <p class="pf-small-msg" id="pf-2fa-msg"></p>
+        </div>
 
         <hr class="pf-divider" />
 
@@ -408,7 +476,7 @@
   <script src="../../js/components/novo-leilao/Init.js?v=8"></script>
 
   <!-- Page script -->
-  <script src="../../js/pages/Perfil.js?v=8"></script>
+  <script src="../../js/pages/Perfil.js?v=9"></script>
 </body>
 
 </html>

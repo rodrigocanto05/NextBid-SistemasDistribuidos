@@ -1,6 +1,6 @@
 const { createClient, PASSWORD, PNG_1X1, localDateTime } = require('./lib/client');
 
-const api = createClient(process.argv[2] || 'http://localhost:8080');
+const api = createClient(process.argv[2] || 'https://localhost:8080');
 const call = api.call;
 const pngBlob = () => new Blob([PNG_1X1], { type: 'image/png' });
 

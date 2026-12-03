@@ -18,7 +18,7 @@ Todos os componentes correm em contentores Docker, com redundância em cada cama
 
 | Camada | Componente | Instâncias | Função |
 |---|---|---|---|
-| Entrada / cliente | Nginx | 2 (portas 8080 e 8081) | Servem o frontend e repartem os pedidos pelas APIs. Se um cair, o site continua no outro. |
+| Entrada / cliente | Nginx | 2 (portas 8080 e 8081, só HTTPS) | Servem o frontend e repartem os pedidos pelas APIs. Se um cair, o site continua no outro. |
 | Frontend | HTML, CSS e JavaScript | servido pelos 2 Nginx | Site de leilões, com lances e chat em tempo real (WebSocket / Socket.IO). |
 | Serviços | API Node.js (Express) | 2 (`api1`, `api2`) | Sem estado (login com JWT): qualquer instância atende qualquer pedido. Cada browser fica no mesmo servidor enquanto ele estiver vivo. |
 | Processamento assíncrono | Workers Node.js | 2 | Consomem os eventos dos lances (avisos, XP, mensagens no chat). |
@@ -57,9 +57,9 @@ docker compose ps             # esperar ~1 min: tudo "Up" / "healthy"
 
 | Endereço | O quê |
 |---|---|
-| http://localhost:8080 | Site (Nginx 1) |
-| http://localhost:8081 | Site (Nginx 2) |
-| http://localhost:8080/estado | Página **Estado da arquitetura**: estado de cada componente em tempo real |
+| https://localhost:8080 | Site (Nginx 1) |
+| https://localhost:8081 | Site (Nginx 2) |
+| https://localhost:8080/estado | Página **Estado da arquitetura**: estado de cada componente em tempo real |
 | http://localhost:15672 | Consola do RabbitMQ (utilizador `nextbid`, password do `.env`) |
 
 Contas de teste (todas com a password **`nextbid123`**): `rodrigocanto@hotmail.com`,
@@ -67,6 +67,37 @@ Contas de teste (todas com a password **`nextbid123`**): `rodrigocanto@hotmail.c
 
 Parar: `docker compose down` (os dados ficam guardados).
 Apagar tudo e recriar a base de dados do zero: `docker compose down -v`.
+
+### HTTPS
+
+O site só funciona em **HTTPS** (também os lances em tempo real, que passam a `wss://`).
+Um endereço `http://localhost:8080` é redirecionado para `https://`. No primeiro arranque, o serviço
+`certs` gera um certificado autoassinado em `infra/nginx/certs/` (não vai para o Git: cada pessoa tem
+o seu). Como não é emitido por uma autoridade reconhecida, o browser mostra um aviso na primeira vez.
+Para o tirar, confiar no certificado no computador:
+
+- **macOS:** `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain infra/nginx/certs/nextbid.crt`
+- **Windows (PowerShell como administrador):** `Import-Certificate -FilePath infra\nginx\certs\nextbid.crt -CertStoreLocation Cert:\LocalMachine\Root`
+
+Depois, fechar e voltar a abrir o browser. Sem este passo também funciona: basta aceitar o aviso
+uma vez em cada porta (8080 e 8081). Com o Cloudflare Tunnel o certificado é o do Cloudflare,
+sem aviso, e o tráfego entre o túnel e o Nginx também vai em HTTPS.
+
+### Segurança das contas
+
+- **Mudar a password** pede a password atual. As outras sessões abertas são terminadas.
+- **Autenticação de dois fatores (2FA):** em *Perfil → Configurações → Autenticação de dois fatores*.
+  Lê-se o código QR com uma app de autenticação (Google Authenticator, Microsoft Authenticator,
+  Authy) e confirma-se com o primeiro código. A partir daí, o login pede a password e o código de
+  6 dígitos da app. Códigos já usados não voltam a ser aceites, e 5 códigos errados seguidos
+  bloqueiam a verificação durante 15 minutos. Para desativar, é preciso a password e um código.
+
+Base de dados criada antes destas alterações (volumes já existentes): aplicar a migração do 2FA no
+nó principal (normalmente o `pg-primary`; ver a página `/estado`):
+
+```bash
+docker compose exec -T pg-primary bash /scripts/migrate.sh
+```
 
 ---
 
@@ -113,7 +144,7 @@ Abrir o link que aparece (e `<link>/estado` ao lado) e seguir os passos 1 a 8 ac
 | Falha de um servidor da API | `docker compose kill api1` | O Nginx deteta a falha e passa os pedidos para a `api2`; se era a líder, a `api2` assume o fecho de leilões. | `docker compose start api1` |
 | Falha de uma réplica da BD | `docker compose kill pg-replica2` | As escritas continuam: a outra réplica confirma cada lance. | `docker compose start pg-replica2` (volta a sincronizar sozinha) |
 | Falha do principal da BD | `docker compose kill pg-primary` | Em ~10-20 s uma réplica é promovida a principal (timeline sobe) e as APIs passam a usá-la. Durante esse tempo os lances são recusados (modo só de leitura). | `docker compose start pg-primary` (volta como réplica) |
-| Falha de um Nginx | `docker compose kill nginx` | O site deixa de abrir na porta 8080 e continua na 8081 (é preciso iniciar sessão de novo nessa porta). | `docker compose start nginx` |
+| Falha de um Nginx | `docker compose kill nginx` | O site deixa de abrir em https://localhost:8080 e continua em https://localhost:8081 (é preciso iniciar sessão de novo nessa porta). | `docker compose start nginx` |
 | Falha dos workers | `docker compose kill worker1 worker2` | Os lances continuam; os eventos ficam na fila `notifications` até os workers voltarem. | `docker compose start worker1 worker2` |
 | Falha do RabbitMQ | `docker compose kill rabbitmq` | Os lances continuam; os eventos ficam guardados no outbox (PostgreSQL) e são publicados por ordem quando o broker volta. | `docker compose start rabbitmq` |
 | Falha do Redis | `docker compose kill redis` | Os lances continuam; o tempo real entre as duas APIs para até o Redis voltar. | `docker compose start redis` |
@@ -127,8 +158,8 @@ docker compose logs pg-primary pg-replica1 pg-replica2 | grep failover
 Testes automáticos e de carga (com o sistema a correr):
 
 ```bash
-docker compose exec -T api1 node scripts/smoke-test.js http://nginx
-docker compose exec -T api1 node scripts/stress-bids.js http://nginx 8 300 20
+docker compose exec -T api1 node scripts/smoke-test.js https://nginx
+docker compose exec -T api1 node scripts/stress-bids.js https://nginx 8 300 20
 ```
 
 ---
@@ -140,7 +171,7 @@ docker compose exec -T api1 node scripts/stress-bids.js http://nginx 8 300 20
 | `frontend/` | Site (HTML, CSS, JavaScript), incluindo a página `/estado` |
 | `infra/api/` | API e workers em Node.js (Express, Socket.IO, RabbitMQ) |
 | `infra/postgres/` | Arranque dos nós, esquema, dados de teste, vigia de failover (`watchdog.sh`) e failover manual (`failover.sh`) |
-| `infra/nginx/` | Configuração dos Nginx (balanceamento, afinidade, deteção de falhas) |
+| `infra/nginx/` | Configuração dos Nginx (HTTPS, balanceamento, afinidade, deteção de falhas); `certs/` é gerada no arranque |
 | `infra/rabbitmq/` | Configuração do RabbitMQ |
 | `infra/seed-uploads/` | Imagens dos leilões de teste |
 | `infra/docker/` | `docker-compose.yml` com todos os serviços (o `compose.yaml` da raiz inclui-o, por isso os comandos correm na raiz) |

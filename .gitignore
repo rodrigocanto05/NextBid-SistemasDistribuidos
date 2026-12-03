@@ -5,6 +5,8 @@
 !.env.example
 *.pem
 *.key
+# Certificado HTTPS local, gerado no arranque (cada pessoa tem o seu)
+infra/nginx/certs/
 
 # ── Node ────────────────────────────────────────────────────────────────────
 node_modules/

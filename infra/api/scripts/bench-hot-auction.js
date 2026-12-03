@@ -16,14 +16,14 @@
 //
 // Uso:
 //   node api/scripts/bench-hot-auction.js <url> [licitadores] [lances] [em_paralelo] [favoritos]
-//   docker compose exec api1 node scripts/bench-hot-auction.js http://nginx 20 1500 40 50
+//   docker compose exec api1 node scripts/bench-hot-auction.js https://nginx 20 1500 40 50
 //   Acrescentar --json para uma linha JSON no fim (comparar resultados).
 
 const { createClient, sleep } = require('./lib/client');
 
 const args = process.argv.slice(2).filter(a => !a.startsWith('--'));
 const JSON_OUT = process.argv.includes('--json');
-const BASE = args[0] || 'http://localhost:8080';
+const BASE = args[0] || 'https://localhost:8080';
 const BIDDERS = Number(args[1] || 20);
 const BIDS = Number(args[2] || 1500);
 const PARALLEL = Number(args[3] || 40);

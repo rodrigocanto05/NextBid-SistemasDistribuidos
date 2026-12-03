@@ -21,7 +21,13 @@ function localDateTime(d) {
 }
 
 function createClient(baseUrl) {
-    const API = `${String(baseUrl || 'http://localhost:8080').replace(/\/$/, '')}/backend/api`;
+    const base = String(baseUrl || 'https://localhost:8080').replace(/\/$/, '');
+    const API = `${base}/backend/api`;
+
+    // O site só responde em HTTPS, com um certificado autoassinado (gerado no arranque, ver o
+    // serviço "certs" do docker-compose). Estes scripts são ferramentas de teste locais, por isso
+    // aceitam esse certificado em vez de falharem com "self-signed certificate".
+    if (base.startsWith('https://')) process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 
     // Devolve sempre um objeto: { http, instance, ...json }. http = 0 se a rede falhou.
     // Um 429 (limite de pedidos do Nginx em /api/auth) é repetido com espera: os scripts criam

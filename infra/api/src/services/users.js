@@ -31,10 +31,22 @@ async function verifyCredentials(email, password) {
     return u;
 }
 
+// Linha completa do utilizador (para emitir a sessão no 2.º passo do login com 2FA)
+async function getById(userId) {
+    const { rows } = await db.read('select * from users where usr_id = $1', [userId]);
+    return rows[0] || null;
+}
+
+// true se a password indicada for a atual do utilizador (confirmação antes de a mudar)
+async function checkPassword(userId, password) {
+    const { rows } = await db.read('select usr_password from users where usr_id = $1', [userId], { primaryOnly: true });
+    return !!rows[0] && (await bcrypt.compare(password, rows[0].usr_password));
+}
+
 async function getProfile(userId) {
     const { rows } = await db.read(
         `select u.usr_id, u.usr_name, u.usr_email, u.usr_xp, u.usr_photo, u.usr_bio, u.usr_birthdate,
-                u.usr_balance, u.usr_location, u.usr_role, u.usr_created_at,
+                u.usr_balance, u.usr_location, u.usr_role, u.usr_created_at, u.usr_2fa_enabled,
                 (select count(*)::int from product where prd_usr_id = u.usr_id and prd_status = 'active') as active_auctions,
                 (select count(*)::int from product where prd_usr_id = u.usr_id) as total_published,
                 (select count(*)::int from bid where bid_usr_id = u.usr_id) as total_bids,
@@ -49,7 +61,9 @@ async function getProfile(userId) {
     return rows[0] || null;
 }
 
-// Só os campos presentes são alterados. Mudar a password termina as outras sessões.
+// Só os campos presentes são alterados. Mudar a password termina todas as sessões
+// (usr_token_version + 1); devolve os dados necessários para a rota emitir um token novo
+// para a sessão atual, que assim continua aberta.
 async function updateProfile(userId, { name, email, password, bio, location }) {
     const sets = [];
     const params = [];
@@ -68,7 +82,12 @@ async function updateProfile(userId, { name, email, password, bio, location }) {
     params.push(userId);
 
     try {
-        await db.write(`update users set ${sets.join(', ')} where usr_id = $${params.length}`, params);
+        const { rows } = await db.write(
+            `update users set ${sets.join(', ')} where usr_id = $${params.length}
+             returning usr_id, usr_role, usr_token_version`,
+            params,
+        );
+        return rows[0];
     } catch (err) {
         if (err.code === '23505') throw emailInUse();
         throw err;
@@ -84,4 +103,4 @@ async function replacePhoto(userId, dbPath) {
     });
 }
 
-module.exports = { register, verifyCredentials, getProfile, updateProfile, replacePhoto };
+module.exports = { register, verifyCredentials, getById, checkPassword, getProfile, updateProfile, replacePhoto };

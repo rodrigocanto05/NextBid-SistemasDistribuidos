@@ -28,6 +28,7 @@
         initAvatarUploader();
         initTabs();
         initUpdateForm(user);
+        init2FA();
         initLogout();
         initWallet();
         initEditTrigger();
@@ -96,7 +97,10 @@
             if (data.status !== 'success') return;
             const profileData = data.data;
             renderProfile(profileData);
-            if (viewMode === 'own') prefillForm(profileData);
+            if (viewMode === 'own') {
+                prefillForm(profileData);
+                render2FA(!!profileData.usr_2fa_enabled);
+            }
         } catch (err) {
             console.error('Erro ao carregar perfil:', err);
         }
@@ -381,18 +385,34 @@
         const msgEl = document.getElementById('pf-update-msg');
         if (!form) return;
 
+        // O campo "Password atual" só aparece quando se escreve uma password nova
+        const newPwd = document.getElementById('pf-edit-password');
+        const currentGroup = document.getElementById('pf-current-password-group');
+        newPwd?.addEventListener('input', () => {
+            if (currentGroup) currentGroup.hidden = !newPwd.value;
+        });
+
         form.addEventListener('submit', async e => {
             e.preventDefault();
             const payload = { user_id: user.id };
             const name     = getVal('pf-edit-name');
             const email    = getVal('pf-edit-email');
             const password = getVal('pf-edit-password');
+            const currentPassword = document.getElementById('pf-current-password')?.value || '';
             const location = getVal('pf-edit-location');
             const bio      = getVal('pf-edit-bio');
 
             if (name)     payload.name     = name;
             if (email)    payload.email    = email;
-            if (password) payload.password = password;
+            if (password) {
+                if (!currentPassword) {
+                    setMsg(msgEl, 'Indica a password atual para a alterar.', 'var(--danger)');
+                    document.getElementById('pf-current-password')?.focus();
+                    return;
+                }
+                payload.password = password;
+                payload.current_password = currentPassword;
+            }
             if (location) payload.location = location;
             if (bio)      payload.bio      = bio;
 
@@ -401,8 +421,12 @@
             try {
                 const res = await NB.apiPost('/api/user/update_profile.php', payload, { auth: true });
                 if (res.status === 'success') {
-                    setMsg(msgEl, 'Perfil atualizado!', 'var(--success)');
+                    setMsg(msgEl, res.message || 'Perfil atualizado!', 'var(--success)');
                     setVal('pf-edit-password', '');
+                    setVal('pf-current-password', '');
+                    if (currentGroup) currentGroup.hidden = true;
+                    // Com a password nova as sessões antigas terminam; esta recebe um token novo
+                    if (res.token) localStorage.setItem('token', res.token);
                     const stored = NB.getCurrentUser();
                     if (stored) {
                         if (name)  stored.name  = name;
@@ -417,6 +441,87 @@
                 setMsg(msgEl, 'Erro de rede.', 'var(--danger)');
             }
         });
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    //  Autenticação de dois fatores (2FA)
+    //    desligada -> [Ativar 2FA] -> QR + código -> ativa -> [password + código] -> desligada
+    // ─────────────────────────────────────────────────────────────
+
+    function render2FA(enabled, keepMsg) {
+        const state = document.getElementById('pf-2fa-state');
+        if (state) {
+            state.textContent = enabled ? '✓ Ativa — o login pede um código da app.' : 'Desativada';
+            state.classList.toggle('pf-2fa__state--on', enabled);
+        }
+        show('pf-2fa-off', !enabled);
+        show('pf-2fa-setup', false);
+        show('pf-2fa-on', enabled);
+        if (!keepMsg) setMsg(document.getElementById('pf-2fa-msg'), '');
+    }
+
+    function init2FA() {
+        const msgEl = document.getElementById('pf-2fa-msg');
+
+        document.getElementById('pf-2fa-start')?.addEventListener('click', async () => {
+            setMsg(msgEl, 'A gerar o código QR…', 'var(--text-muted)');
+            try {
+                const res = await NB.apiPost('/api/user/twofa_setup.php', {}, { auth: true });
+                if (res.status !== 'success') return setMsg(msgEl, res.message || 'Erro ao ativar.', 'var(--danger)');
+                document.getElementById('pf-2fa-qr').src = res.qr;
+                document.getElementById('pf-2fa-secret').textContent = res.secret.replace(/(.{4})/g, '$1 ').trim();
+                show('pf-2fa-off', false);
+                show('pf-2fa-setup', true);
+                setMsg(msgEl, '');
+                document.getElementById('pf-2fa-enable-code')?.focus();
+            } catch {
+                setMsg(msgEl, 'Erro de rede.', 'var(--danger)');
+            }
+        });
+
+        document.getElementById('pf-2fa-cancel')?.addEventListener('click', () => {
+            setVal('pf-2fa-enable-code', '');
+            render2FA(false);
+        });
+
+        document.getElementById('pf-2fa-enable-form')?.addEventListener('submit', async e => {
+            e.preventDefault();
+            const code = getVal('pf-2fa-enable-code').replace(/\s/g, '');
+            setMsg(msgEl, 'A confirmar…', 'var(--text-muted)');
+            try {
+                const res = await NB.apiPost('/api/user/twofa_enable.php', { code }, { auth: true });
+                if (res.status !== 'success') return setMsg(msgEl, res.message || 'Código inválido.', 'var(--danger)');
+                setVal('pf-2fa-enable-code', '');
+                document.getElementById('pf-2fa-qr').removeAttribute('src');
+                document.getElementById('pf-2fa-secret').textContent = '';
+                render2FA(true, true);
+                setMsg(msgEl, res.message, 'var(--success)');
+            } catch {
+                setMsg(msgEl, 'Erro de rede.', 'var(--danger)');
+            }
+        });
+
+        document.getElementById('pf-2fa-disable-form')?.addEventListener('submit', async e => {
+            e.preventDefault();
+            const password = document.getElementById('pf-2fa-disable-password')?.value || '';
+            const code = getVal('pf-2fa-disable-code').replace(/\s/g, '');
+            setMsg(msgEl, 'A desativar…', 'var(--text-muted)');
+            try {
+                const res = await NB.apiPost('/api/user/twofa_disable.php', { password, code }, { auth: true });
+                if (res.status !== 'success') return setMsg(msgEl, res.message || 'Erro ao desativar.', 'var(--danger)');
+                setVal('pf-2fa-disable-password', '');
+                setVal('pf-2fa-disable-code', '');
+                render2FA(false, true);
+                setMsg(msgEl, res.message, 'var(--success)');
+            } catch {
+                setMsg(msgEl, 'Erro de rede.', 'var(--danger)');
+            }
+        });
+    }
+
+    function show(id, visible) {
+        const el = document.getElementById(id);
+        if (el) el.hidden = !visible;
     }
 
     // ─────────────────────────────────────────────────────────────

@@ -29,3 +29,4 @@ add_header X-Servido-Por $upstream_addr always;
 # (os add_header de cima anulam os do bloco server, por isso repetem-se aqui)
 add_header X-Content-Type-Options nosniff always;
 add_header X-Frame-Options SAMEORIGIN always;
+add_header Strict-Transport-Security $nb_hsts always;
