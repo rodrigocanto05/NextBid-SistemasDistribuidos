@@ -1,5 +1,4 @@
-// /api/admin/seed-image: grava uma imagem dos dados de demonstração em infra/seed-uploads/.
-// Só para administradores e só quando SEED_DIR está definido (docker-compose.yml).
+// /api/admin/seed-image: guarda uma imagem dos dados de demonstração (só admin).
 const fs = require('fs');
 const path = require('path');
 const express = require('express');

@@ -1,32 +1,8 @@
 #!/usr/bin/env bash
-# Vigia de failover AUTOMÁTICO da base de dados. Corre em segundo plano dentro de cada um dos
-# 3 contentores PostgreSQL (lançado pelo pg-node.sh), por isso não há um "gestor" central que
-# possa ele próprio falhar.
-#
-# A cada FAILOVER_CHECK_S segundos, cada nó vê o seu próprio papel e o dos outros:
-#
-#   Réplica e há um principal vivo
-#     -> confirma que está a seguir esse principal; se não estiver (o principal mudou num
-#        failover), aponta-se para ele (primary_conninfo + reload, sem reiniciar).
-#
-#   Réplica e NÃO há principal vivo durante FAILOVER_AFTER verificações seguidas (~10 s)
-#     -> deteção de falha do principal. Todas as réplicas vivas fazem a mesma escolha:
-#        a que recebeu mais WAL (em empate, a primeira da lista PG_NODES). Com replicação
-#        síncrona 'ANY 1', pelo menos uma réplica tem todos os commits confirmados, por isso
-#        promover a mais adiantada garante que nenhum lance aceite se perde.
-#        Só a escolhida se promove (pg_promote); as outras passam a segui-la na volta seguinte.
-#
-#   Principal, mas outro nó é principal com timeline mais alta
-#     -> este nó foi substituído num failover enquanto estava isolado. Para não haver dois
-#        principais (split brain) desliga-se; o Docker reinicia o contentor e o pg-node.sh
-#        volta a cloná-lo como réplica do principal atual.
-#        Enquanto esteve isolado não pode ter confirmado escritas: com replicação síncrona,
-#        um principal sem réplicas fica à espera e nenhum COMMIT é confirmado ao cliente.
-#
-# Variáveis: NODE_NAME, PG_NODES, POSTGRES_USER/POSTGRES_PASSWORD, REPLICATION_USER/PASSWORD,
-#            FAILOVER_CHECK_S (2), FAILOVER_AFTER (5), FAILOVER_GRACE_S (30),
-#            PG_FENCE_CMD (comando para desligar este nó; por omissão "kill -INT 1",
-#            que pede ao PostgreSQL, processo 1 do contentor, um shutdown rápido).
+# Vigia de failover automático. Corre em cada nó PostgreSQL e verifica os outros a cada 2 s.
+# - réplica com principal vivo: confirma que o está a seguir
+# - réplica sem principal 5 vezes seguidas (~10 s): promove a réplica com mais WAL
+# - principal antigo que vê outro com timeline maior: desliga-se e volta como réplica
 
 NODE_NAME="${NODE_NAME:?NODE_NAME em falta}"
 PG_NODES="${PG_NODES:?PG_NODES em falta}"
@@ -51,7 +27,7 @@ q() {
 TLI_SQL="('x' || substr(pg_walfile_name(pg_current_wal_lsn()), 1, 8))::bit(32)::int"
 RECEIVED_SQL="select pg_wal_lsn_diff(coalesce(greatest(pg_last_wal_receive_lsn(), pg_last_wal_replay_lsn()), '0/0'), '0/0')::bigint"
 
-# "<nó> <timeline>" do principal com a timeline mais alta, excluindo este nó (ou nada).
+# outro principal com a timeline mais alta
 find_other_primary() {
     local best="" best_tli=-1 node out rec tli
     for node in ${PG_NODES//,/ }; do
@@ -68,7 +44,7 @@ find_other_primary() {
     return 0
 }
 
-# Réplica viva que recebeu mais WAL (em empate, a primeira de PG_NODES). Inclui este nó.
+# réplica viva com mais WAL (em empate a primeira da lista)
 choose_candidate() {
     local best="" best_lsn=-1 node rec lsn
     for node in ${PG_NODES//,/ }; do
@@ -118,7 +94,7 @@ while sleep "$CHECK_S"; do
     primary="${found%% *}"
     ptli="${found##* }"
 
-    # ── Este nó é principal ────────────────────────────────────────────────────────────
+    # este nó é principal
     if [ "$rec" = "f" ]; then
         misses=0
         [ -n "$primary" ] || continue
@@ -132,7 +108,7 @@ while sleep "$CHECK_S"; do
         continue
     fi
 
-    # ── Este nó é réplica e há principal ───────────────────────────────────────────────
+    # é réplica e há principal
     if [ -n "$primary" ]; then
         [ "$misses" -ge 1 ] && log "principal ${primary} disponível"
         misses=0
@@ -142,12 +118,12 @@ while sleep "$CHECK_S"; do
         continue
     fi
 
-    # ── Este nó é réplica e não há principal ──────────────────────────────────────────
+    # é réplica e não há principal
     misses=$((misses + 1))
     [ "$misses" -eq 1 ] && log "o principal não responde (falha 1 de ${AFTER})"
     [ "$misses" -ge "$AFTER" ] || continue
     if [ $(( $(date +%s) - started )) -lt "$GRACE_S" ]; then
-        continue   # arranque recente: dar tempo ao principal para arrancar também
+        continue   # ainda no arranque
     fi
 
     cand=$(choose_candidate)

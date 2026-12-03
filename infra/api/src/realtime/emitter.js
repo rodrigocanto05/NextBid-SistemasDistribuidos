@@ -1,8 +1,4 @@
-// Emitir eventos Socket.IO a partir de um processo que NÃO tem servidor Socket.IO (o worker).
-//
-// Publica no mesmo canal Redis que o adaptador das 2 APIs ouve (realtime/socket.js); cada API
-// entrega o evento aos browsers ligados a ela. É assim que o worker avisa a página do leilão de
-// que há uma mensagem nova no chat sem passar pela API.
+// Permite ao worker mandar eventos Socket.IO para os browsers, pelo Redis.
 
 const { Emitter } = require('@socket.io/redis-emitter');
 const config = require('../config');
@@ -20,7 +16,7 @@ function get() {
     return emitter;
 }
 
-// Mesmas salas que realtime/socket.js: a página do leilão e o painel /estado
+// mesmas salas do socket.js
 function toAuction(productId, event, payload) {
     const e = get();
     if (!e) return;

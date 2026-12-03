@@ -16,7 +16,7 @@ SEED = os.path.join(ROOT, "infra", "postgres", "tools", "gen_seed.py")
 OUT = os.path.join(ROOT, "infra", "seed-uploads", "avatars")
 SIZE = 256
 
-# (cor clara, cor escura) de cada gradiente; o dourado é o da marca NextBid
+# cores de cada gradiente
 PALETTE = [
     ("#D9BC72", "#8A6A22"), ("#5B8DEF", "#1F3F8F"), ("#4FB3A9", "#17635C"), ("#E0795B", "#8F3520"),
     ("#A77BD8", "#4F2A80"), ("#6FAF5E", "#2F6624"), ("#E46A8C", "#8C2346"), ("#5AA9D6", "#1B5A80"),

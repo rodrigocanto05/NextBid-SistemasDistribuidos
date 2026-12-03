@@ -1,6 +1,4 @@
-// Ligação de publicação ao RabbitMQ, uma por instância da API. Todas as APIs ficam ligadas (para
-// mostrarem o estado no /estado e para a troca de líder não esperar por uma ligação nova), mas só
-// a líder publica: é ela que corre o relay do outbox (jobs/outbox-relay.js).
+// Ligação ao RabbitMQ para publicar. Todas as APIs ligam, mas só a líder publica.
 
 const config = require('../config');
 const { RabbitClient } = require('./rabbit');

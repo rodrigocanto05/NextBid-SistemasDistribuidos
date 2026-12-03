@@ -1,11 +1,8 @@
-// Comportamento comum aos dois tipos de processo (API e worker): terminar com ordem e não
-// morrer por causa de uma promessa rejeitada numa parte não crítica.
+// Coisas comuns à API e ao worker.
 
 const log = require('./log');
 
-// Rede de segurança: uma promessa rejeitada sem tratamento numa parte não crítica (ex.: publicar um
-// evento Socket.IO com o Redis em baixo) não pode derrubar a instância. Regista no máximo uma vez
-// por minuto e continua.
+// uma promessa rejeitada não deita a instância abaixo (regista no máximo 1 vez por minuto)
 function ignoreUnhandledRejections() {
     let last = 0;
     process.on('unhandledRejection', err => {
@@ -16,9 +13,7 @@ function ignoreUnhandledRejections() {
     });
 }
 
-// `docker stop` envia SIGTERM: corre `stop` (fechar pedidos/consumos em curso e ligações) e sai.
-// Se demorar mais de 8 s sai na mesma. `docker kill` (SIGKILL) não passa por aqui: é a falha
-// "a sério" do modelo de faltas.
+// docker stop: fecha tudo com calma e sai (no máximo 8 s)
 function onShutdown(stop) {
     let stopping = false;
     const handler = async signal => {

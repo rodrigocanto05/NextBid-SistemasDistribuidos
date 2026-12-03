@@ -13,9 +13,7 @@ NB.getCurrentUser = function () {
     }
 };
 
-// Termina a sessão também no servidor: o token fica revogado (lista no PostgreSQL) e deixa de
-// ser aceite, mesmo que alguém o tenha copiado. keepalive: o pedido continua depois de a página
-// mudar. Se falhar (sem rede), o token expira sozinho; a sessão local termina na mesma.
+// logout também no servidor (o token deixa de ser aceite)
 NB.logout = function () {
     const token = localStorage.getItem('token');
     if (token && NB.BASE_URL) {
@@ -47,8 +45,7 @@ NB.defaultAvatarUrl = function () {
     return '../'.repeat(depth + 1) + 'img/avatar-placeholder.png';
 };
 
-// Builds an avatar URL from a DB-relative path (e.g. "uploads/avatars/x.jpg").
-// Returns the placeholder when the path is empty.
+// URL do avatar a partir do caminho na BD (ou o placeholder)
 NB.avatarSrc = function (path) {
     if (!path) return NB.defaultAvatarUrl();
     const s = String(path).trim();
@@ -58,16 +55,14 @@ NB.avatarSrc = function (path) {
     return `${NB.BASE_URL}/${s.replace(/^\/+/, '')}`;
 };
 
-// Resolves the avatar for a localStorage user object. Accepts either
-// `user.avatar` (already-built absolute URL) or `user.photo` (DB path).
+// avatar do utilizador guardado no localStorage
 NB.avatarUrl = function (user) {
     if (user?.avatar) return user.avatar;
     if (user?.photo)  return NB.avatarSrc(user.photo);
     return NB.defaultAvatarUrl();
 };
 
-// Inline onerror handler that swaps a broken avatar img to the placeholder.
-// Use in HTML strings: <img src="…" ${NB.avatarFallbackAttr()} />
+// se a imagem falhar mostra o placeholder
 NB.avatarFallbackAttr = function () {
     const ph = NB.defaultAvatarUrl().replace(/'/g, "\\'");
     return `onerror="this.onerror=null;this.src='${ph}'"`;

@@ -1,4 +1,4 @@
-// Leilões. Equivalente a AuctionManager.php + a parte de leilões do functions.php (lazy cron).
+// Leilões.
 
 const db = require('../db/pool');
 const { fail, fmtCr } = require('../lib/http');
@@ -94,7 +94,7 @@ async function getByWinner(winnerId) {
     return rows;
 }
 
-// Cria leilão + imagens + atributo de moeda + mensagem inicial no chat, numa só transação.
+// cria o leilão com as imagens e a mensagem inicial no chat (uma transação)
 async function create(data) {
     return db.tx(async c => {
         let location = data.location;
@@ -156,9 +156,7 @@ async function create(data) {
     });
 }
 
-// Cancelar. No PHP havia uma corrida: contava os lances e só depois cancelava, sem lock, por isso
-// um lance podia entrar entre as duas operações. Aqui o `for no key update` no produto bloqueia os
-// lances concorrentes (que pedem o mesmo lock) até o cancelamento terminar.
+// cancelar: o lock no produto impede que entre um lance ao mesmo tempo
 async function cancel(productId, userId) {
     return db.tx(async c => {
         const p = (await c.query('select prd_usr_id, prd_status from product where prd_id = $1 for no key update', [productId]))
@@ -175,16 +173,8 @@ async function cancel(productId, userId) {
     });
 }
 
-// ── Fecho de leilões ───────────────────────────────────────────────────────
-//
-// No PHP: o estado 'sold' era gravado num commit e o pagamento ao vendedor noutro (deposit()
-// abria a sua própria transação). Uma falha entre os dois deixava o leilão vendido e o vendedor
-// sem dinheiro. Aqui é tudo uma transação por leilão: estado + pagamento + evento `auction.closed`.
-// Os avisos ao vencedor e ao vendedor, o XP e a mensagem no chat são feitos pelo worker a partir
-// do evento (consumers/notifications.js), como nos lances.
-//
-// `for no key update skip locked` + `prd_status = 'active'`: se por algum motivo houver dois processos
-// a fechar ao mesmo tempo (por exemplo, durante um failover), cada leilão é fechado uma única vez.
+// Fecho de leilões: estado, pagamento ao vendedor e evento na mesma transação.
+// Os avisos e o chat são feitos depois pelo worker.
 
 async function closeExpired() {
     const due = (
@@ -218,7 +208,7 @@ function closeOne(id) {
                 [id],
             )
         ).rows[0];
-        if (!p) return null; // já fechado, ou a ser fechado por outro processo
+        if (!p) return null; // já foi fechado
 
         const winner = (
             await c.query(
@@ -242,7 +232,7 @@ function closeOne(id) {
             await c.query(`update product set prd_status = 'expired' where prd_id = $1`, [id]);
         } else {
             await c.query(`update product set prd_status = 'sold', prd_winner_usr_id = $1 where prd_id = $2`, [closed.winner_id, id]);
-            // O valor do vencedor já estava retido (escrow) desde o lance; só se credita o vendedor.
+            // o valor do vencedor já estava retido desde o lance, só se paga ao vendedor
             await c.query('update users set usr_balance = usr_balance + $1 where usr_id = $2', [closed.amount, p.prd_usr_id]);
             await c.query(`insert into transactions (tra_usr_id, tra_type, tra_amount, tra_description) values ($1, 'deposit', $2, $3)`, [
                 p.prd_usr_id,
@@ -257,7 +247,7 @@ function closeOne(id) {
     });
 }
 
-// executarLazyCronFavoritosTerminam: avisa quem tem o leilão nos favoritos na última hora.
+// avisa quem tem o leilão nos favoritos na última hora
 async function notifyFavoritesEnding() {
     const rows = (
         await db.read(
@@ -270,9 +260,7 @@ async function notifyFavoritesEnding() {
     let sent = 0;
     await db.tx(async c => {
         for (const r of rows) {
-            // No PHP a chave de deduplicação era "leilão #<id>", que não aparece na mensagem, por isso
-            // a deduplicação nunca funcionava e o aviso repetia-se a cada pedido. Aqui a chave é a
-            // própria mensagem.
+            // a própria mensagem serve para não repetir o aviso
             const msg = `O leilão favorito '${r.prd_name}' termina em menos de 1 hora!`;
             const ok = await notifyOnce(c, r.fav_usr_id, msg, 'favorite_ending', msg);
             if (ok) sent++;

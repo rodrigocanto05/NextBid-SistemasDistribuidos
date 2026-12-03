@@ -1,5 +1,4 @@
-// Aplicação Express: middlewares e rotas. Não abre portas nem ligações; quem a arranca é o
-// server.js. Separado para se perceber num relance o que acontece a um pedido HTTP, por ordem.
+// App Express: middlewares e rotas.
 
 const express = require('express');
 const config = require('./config');
@@ -12,21 +11,20 @@ function createApp() {
     app.disable('x-powered-by');
     app.set('trust proxy', true);
 
-    // 1. Compatibilidade com o frontend atual: /backend/api/auth/login.php -> /api/auth/login
-    //    (o Nginx também faz este encaminhamento; aqui garante que funciona sem ele).
+    // 1. aceita os URLs antigos (/backend/api/...php)
     app.use((req, res, next) => {
         const m = /^\/backend(\/api\/[^?]*?)\.php(\?.*)?$/.exec(req.url);
         if (m) req.url = m[1] + (m[2] || '');
         next();
     });
 
-    // 2. Identifica a instância em cada resposta (útil no DevTools durante a demonstração)
+    // 2. diz que instância respondeu
     app.use((req, res, next) => {
         res.set('X-Instance', config.instanceId);
         next();
     });
 
-    // 3. CORS (igual ao cors.php). Útil quando o React corre no servidor de desenvolvimento do Vite.
+    // 3. CORS
     app.use((req, res, next) => {
         res.set('Access-Control-Allow-Origin', '*');
         res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -40,7 +38,7 @@ function createApp() {
     app.use(express.json({ limit: '1mb' }));
     app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
-    // 5. Rotas (routes/index.js) e tratamento de erros no formato { status: 'error', message }
+    // 5. rotas e erros
     app.use('/api', routes());
     app.use(errorHandler(log));
     return app;

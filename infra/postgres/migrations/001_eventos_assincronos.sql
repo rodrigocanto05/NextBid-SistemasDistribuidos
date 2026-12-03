@@ -1,10 +1,6 @@
--- 001: eventos assíncronos (RabbitMQ) e logout seguro.
---
--- Idempotente (if not exists): pode correr mais do que uma vez sem erro.
--- Corre como superutilizador, pelo infra/postgres/migrate.sh, que define a variável app_user.
+-- 001: outbox, eventos processados e tokens revogados.
 
--- Transactional outbox: eventos gravados na MESMA transação do lance/fecho e publicados no
--- RabbitMQ depois do commit pelo relay da API líder (api/src/messaging/outbox.js).
+-- eventos gravados na transação do lance e publicados depois no RabbitMQ
 create table if not exists outbox (
     evt_id            bigint      generated always as identity primary key,
     evt_type          text        not null,               -- 'bid.placed', 'auction.closed'
@@ -17,9 +13,7 @@ create table if not exists outbox (
 create index if not exists idx_outbox_pending on outbox (evt_id) where evt_published_at is null;
 create index if not exists idx_outbox_published_at on outbox (evt_published_at) where evt_published_at is not null;
 
--- Idempotência dos consumidores: (consumidor, evento) processado uma única vez.
--- O RabbitMQ entrega "pelo menos uma vez"; este registo, na mesma transação dos efeitos,
--- transforma isso em efeito "exatamente uma vez" (api/src/messaging/consumer.js).
+-- eventos já tratados por cada consumidor (para ignorar repetidos)
 create table if not exists processed_event (
     pev_consumer      text        not null,
     pev_evt_id        bigint      not null,
@@ -28,8 +22,7 @@ create table if not exists processed_event (
 );
 create index if not exists idx_processed_event_at on processed_event (pev_processed_at);
 
--- Tokens terminados com logout, até à data em que expirariam (antes estavam no Redis, sem
--- persistência). Verificado em cada pedido autenticado (api/src/lib/auth.js).
+-- tokens terminados com logout
 create table if not exists revoked_token (
     rvk_jti         text        primary key,
     rvk_expires_at  timestamptz not null

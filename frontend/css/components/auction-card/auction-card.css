@@ -41,7 +41,7 @@
 
 .auction-card:hover .auction-card__img { transform: scale(1.08); }
 
-/* Missing image placeholder — grey wrap with spin→stop→broken-icon on hover */
+/* imagem em falta: fundo cinzento com ícone */
 .auction-card__img-wrap--empty {
     background: linear-gradient(135deg, #242a3a, #1c2030);
     display: flex;
@@ -72,7 +72,7 @@
 }
 .broken-wheel__icon svg { width: 26px; height: 26px; display: block; }
 
-/* On card hover: the wheel spins twice then settles; icon brightens */
+/* hover: a roda gira e o ícone fica mais claro */
 .auction-card:hover .broken-wheel {
     animation: wheel-spin-stop 1.4s cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
 }
@@ -147,7 +147,7 @@
     50%      { opacity: 0.3; }
 }
 
-/* Categoria no canto inferior esquerdo da imagem: não colide com "AO VIVO" nem com o favorito */
+/* categoria no canto inferior esquerdo da imagem */
 .auction-card__cat-badge {
     position: absolute;
     bottom: 12px;
@@ -236,7 +236,7 @@
 .cards-loading { grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 40px; }
 .cards-empty   { grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 40px; }
 
-/* "See more" card — links to the full auctions page from the homepage grid */
+/* cartão "ver mais" na página inicial */
 .auction-card--more {
     background: linear-gradient(135deg, rgba(212, 175, 55, 0.06), rgba(212, 175, 55, 0.02));
     border: 1px dashed var(--gold-border);

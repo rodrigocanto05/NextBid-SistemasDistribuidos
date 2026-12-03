@@ -1,5 +1,4 @@
-// Limpeza periódica (corre só na instância líder): as tabelas de controlo só precisam de guardar
-// o suficiente para detetar repetições e para diagnóstico.
+// Limpeza das tabelas de controlo (só na API líder).
 
 const db = require('../db/pool');
 const config = require('../config');

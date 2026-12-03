@@ -1,13 +1,4 @@
-// Autenticação de dois fatores (2FA) com códigos TOTP. O algoritmo está em lib/totp.js;
-// aqui ficam as regras e o SQL:
-//
-//   ativar:     setup()  -> gera um segredo e devolve o código QR (2FA ainda desligada)
-//               enable() -> o utilizador escreve um código da app; se estiver certo, liga a 2FA
-//   login:      verifyCode() -> chamado pelo /api/auth/login_2fa depois da password certa
-//   desativar:  disable() -> exige a password E um código válido
-//
-// Tudo fica no PostgreSQL (replicado), por isso funciona igual nas 2 instâncias da API e
-// sobrevive a um failover da base de dados.
+// Regras da 2FA (o algoritmo TOTP está em lib/totp.js).
 
 const bcrypt = require('bcryptjs');
 const QRCode = require('qrcode');
@@ -15,7 +6,7 @@ const db = require('../db/pool');
 const totp = require('../lib/totp');
 const { fail } = require('../lib/http');
 
-const MAX_FAILURES = 5; //    códigos errados seguidos antes de bloquear
+const MAX_FAILURES = 5; // erros seguidos antes de bloquear
 const LOCK_MINUTES = 15; //   duração do bloqueio
 
 async function status(userId) {
@@ -23,8 +14,7 @@ async function status(userId) {
     return { enabled: !!(rows[0] && rows[0].usr_2fa_enabled) };
 }
 
-// Gera um segredo novo e o código QR para a app. A 2FA só fica ativa depois do enable().
-// Pedir outra vez o QR (ex.: a pessoa fechou a página) gera um segredo novo e invalida o anterior.
+// gera um segredo e o QR code (a 2FA só fica ativa depois do enable)
 async function setup(userId, email) {
     const secret = totp.generateSecret();
     const { rowCount } = await db.write(
@@ -38,11 +28,8 @@ async function setup(userId, email) {
     return { secret, otpauth, qr };
 }
 
-// Verifica um código do utilizador, com proteção contra força bruta e contra reutilização.
-// Corre numa transação com a linha do utilizador bloqueada (for update): se as 2 APIs
-// receberem 2 tentativas ao mesmo tempo, uma espera pela outra e a contagem fica certa.
-// Devolve { ok: true } ou { ok: false, message }; não lança erro de propósito, para o
-// contador de falhas ser gravado (um erro desfazia a transação).
+// verifica um código: bloqueia depois de 5 erros e não aceita códigos já usados.
+// Não lança erro para o contador de falhas ficar gravado.
 async function verifyCode(userId, code, { requireEnabled = true } = {}) {
     return db.tx(async c => {
         const { rows } = await c.query(
@@ -83,7 +70,7 @@ async function verifyCode(userId, code, { requireEnabled = true } = {}) {
     });
 }
 
-// Liga a 2FA depois de o utilizador provar que a app gera códigos certos.
+// ativa a 2FA depois do primeiro código certo
 async function enable(userId, code) {
     const { enabled } = await status(userId);
     if (enabled) throw fail('A autenticação de dois fatores já está ativa.');
@@ -92,8 +79,7 @@ async function enable(userId, code) {
     await db.write('update users set usr_2fa_enabled = true where usr_id = $1 and usr_2fa_secret is not null', [userId]);
 }
 
-// Desliga a 2FA. Exige a password e um código: quem só tiver acesso a uma sessão aberta
-// (ex.: um computador esquecido com a sessão iniciada) não consegue retirar a proteção.
+// desativar pede a password e um código
 async function disable(userId, password, code) {
     const { rows } = await db.read('select usr_password, usr_2fa_enabled from users where usr_id = $1', [userId]);
     const u = rows[0];

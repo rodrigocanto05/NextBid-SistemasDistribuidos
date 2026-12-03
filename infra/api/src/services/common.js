@@ -1,5 +1,4 @@
-// Operações pequenas reutilizadas por vários serviços.
-// Recebem sempre o `client` da transação em curso, para fazerem parte do mesmo "tudo ou nada".
+// Funções usadas por vários serviços (recebem a transação em curso).
 
 async function notify(c, userId, message, type = null) {
     await c.query('insert into notifications (not_usr_id, not_message, not_type) values ($1, $2, $3)', [
@@ -9,7 +8,7 @@ async function notify(c, userId, message, type = null) {
     ]);
 }
 
-// Equivalente a NotificationManager::createOnce: não repete a mesma notificação em 24 h.
+// não repete a mesma notificação em 24 h
 async function notifyOnce(c, userId, message, type, dedupeKey, ttlSeconds = 86400) {
     const { rowCount } = await c.query(
         `select 1 from notifications
@@ -23,9 +22,7 @@ async function notifyOnce(c, userId, message, type, dedupeKey, ttlSeconds = 8640
     return true;
 }
 
-// Mensagem de sistema no chat do leilão (ChatManager::sendSystem).
-// cht_usr_id fica com o vendedor para a FK ser válida; cht_is_system diz ao frontend
-// para a mostrar como evento.
+// mensagem de sistema no chat do leilão
 async function chatSystem(c, productId, content) {
     const text = String(content || '').trim();
     if (!text || text.length > 500) return null;
@@ -49,7 +46,7 @@ async function giveRandomXp(c, userId, reason = 'Atividade no NextBid') {
     ]);
 }
 
-// Subconsultas usadas em várias listagens de leilões (iguais às do PHP).
+// subconsultas usadas nas listagens de leilões
 const MAIN_IMAGE = `(select img_path from product_image
                       where img_prd_id = p.prd_id
                       order by img_is_primary desc, img_id asc limit 1)`;

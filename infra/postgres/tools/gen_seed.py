@@ -35,7 +35,7 @@ USERS = [  # nome, email, género, nascimento, bio, local, xp, papel
     ("Inês Carvalho", "inescarvalho@hotmail.com", "F", "2005-06-02", "Procuro livros e material para a faculdade.", "Porto", 65, "normaluser"),
     ("Miguel Santos", "miguelsantos@gmail.com", "M", "2003-09-21", "Gamer e colecionador de relógios.", "Faro", 100, "normaluser"),
 ]
-# Avatar de cada conta: infra/seed-uploads/avatars/u<id>.png (gerados por gen_avatars.py)
+# avatares em infra/seed-uploads/avatars/u<id>.png
 
 CATEGORIES = [  # nome, tipo
     ("Eletrónica", "product"), ("Moda", "product"), ("Casa", "product"), ("Desporto", "product"),
@@ -47,10 +47,7 @@ CATEGORIES = [  # nome, tipo
 ]
 CAT = {name: i + 1 for i, (name, _) in enumerate(CATEGORIES)}
 
-# slug, nome, descrição, categoria, vendedor, tipo, condição, preço inicial, local, lat, lng,
-# dias desde a criação, dias até ao fim (negativo = já terminou), nº de imagens, atributos, licitadores
-# Os leilões ativos acabam daqui a 3 a 5 semanas, para a base de dados continuar utilizável durante
-# o semestre sem os leilões expirarem (o fim é contado a partir do momento em que a BD é criada).
+# campos de cada leilão. Os ativos acabam daqui a 3 a 5 semanas
 ITEMS = [
     ("iphone13", "iPhone 13 128 GB", "iPhone 13 em excelente estado, sempre com capa e película. Bateria a 89 %. Inclui caixa original e cabo USB-C para Lightning.",
      "Eletrónica", 1, "product", "like new", 300, "Lisboa", 38.7169, -9.1399, 4, 24, 3,
@@ -145,14 +142,14 @@ winners = {}
 for uid in balance:
     tx.append((uid, "deposit", INITIAL_CREDITS, "Saldo inicial", 60 * 24 * 30))
 
-events = []  # (minutos atrás, item, bidder, amount) - ordenado depois por tempo
+events = []  # (minutos atrás, item, bidder, amount)
 for idx, it in enumerate(ITEMS, start=1):
     slug, name, _, _, seller, _, _, start, *_rest = it
     created_d, ends_d = it[11], it[12]
     bidders, nbids = it[15], it[16]
     created_min = created_d * 24 * 60
-    end_min = -ends_d * 24 * 60            # minutos atrás do fim (negativo se no futuro)
-    last_min = max(end_min + 60, 20)        # último lance pelo menos 20 min antes de agora / 1 h antes do fim
+    end_min = -ends_d * 24 * 60            # minutos desde o fim
+    last_min = max(end_min + 60, 20)        # último lance
     chats.append((idx, seller, f"🎬 O leilão começou! Preço inicial: {credits(start)}", True, created_min))
     amount = start
     times = sorted((random.uniform(last_min, created_min - 60) for _ in range(nbids)), reverse=True)

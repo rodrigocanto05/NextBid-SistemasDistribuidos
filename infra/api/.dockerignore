@@ -1,4 +1,4 @@
-# Só entra na imagem o que a API precisa: package*.json, src/, scripts/ e o entrypoint
+# só o que a API precisa
 node_modules
 npm-debug.log*
 *.log

@@ -1,5 +1,4 @@
-// Configuração lida do ambiente (docker-compose.yml + .env).
-// Todas as instâncias (api1..3, worker1..2) recebem os mesmos valores, exceto INSTANCE_ID.
+// Configuração lida das variáveis de ambiente (docker-compose.yml e .env).
 
 function required(name) {
     const v = process.env[name];
@@ -26,7 +25,7 @@ module.exports = {
     port: num('PORT', 3000),
 
     db: {
-        // Todos os nós PostgreSQL, por ordem. A API descobre qual é o principal (ver db/pool.js).
+        // os 3 nós do PostgreSQL
         hosts: list(process.env.DB_HOSTS || 'localhost:5432'),
         name: process.env.DB_NAME || 'nextbid',
         user: process.env.DB_USER || 'nextbid',
@@ -35,20 +34,19 @@ module.exports = {
         poolSize: num('DB_POOL_SIZE', 10),
     },
 
-    // Redis: só tempo real (Socket.IO entre instâncias). Vazio = cada instância só fala com os seus browsers.
+    // Redis para o Socket.IO entre as APIs
     redisUrl: process.env.REDIS_URL || '',
 
-    // RabbitMQ: eventos assíncronos depois do commit (outbox -> broker -> workers).
-    // Vazio = os eventos ficam no outbox do PostgreSQL até haver broker.
+    // RabbitMQ para os eventos dos lances
     rabbitmq: {
         enabled: !!rabbitHost,
-        // A password vai dentro de um URL: encodeURIComponent protege caracteres como @ ou /
+        // encode por causa de caracteres especiais na password
         url: rabbitHost ? `amqp://${enc(rabbitUser)}:${enc(rabbitPass)}@${rabbitHost}:${num('RABBITMQ_PORT', 5672)}?heartbeat=10` : '',
         // API de gestão (estado das filas na página /estado)
         managementUrl: rabbitHost ? `http://${rabbitHost}:${num('RABBITMQ_MGMT_PORT', 15672)}` : '',
         user: rabbitUser,
         password: rabbitPass,
-        // Mensagens entregues a cada worker antes de confirmar (= transações em paralelo por worker)
+        // mensagens por worker de cada vez
         prefetch: num('RABBITMQ_PREFETCH', 10),
     },
 
@@ -64,10 +62,10 @@ module.exports = {
         leaderCheckMs: num('LEADER_CHECK_MS', 1000),
         // Fecho de leilões (substitui o executarLazyCron do PHP)
         closeIntervalMs: num('JOB_INTERVAL_MS', 5000),
-        // Relay do outbox: de quanto em quanto tempo procura eventos por publicar
+        // de quanto em quanto tempo o relay vê o outbox
         outboxIntervalMs: num('OUTBOX_INTERVAL_MS', 200),
         outboxBatchSize: num('OUTBOX_BATCH_SIZE', 200),
-        // Limpeza do outbox publicado, eventos processados e tokens revogados expirados
+        // limpeza de outbox, eventos processados e tokens revogados
         cleanupIntervalMs: num('CLEANUP_INTERVAL_MS', 10 * 60 * 1000),
         retentionDays: num('EVENT_RETENTION_DAYS', 3),
     },

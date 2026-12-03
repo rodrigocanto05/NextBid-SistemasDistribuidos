@@ -1,5 +1,4 @@
-// Leilões favoritos. Quem tem um leilão nos favoritos recebe avisos de lances novos (worker) e
-// de que está a acabar (job de fecho).
+// Leilões favoritos.
 
 const db = require('../db/pool');
 const { fail } = require('../lib/http');

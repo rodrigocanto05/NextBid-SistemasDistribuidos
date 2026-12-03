@@ -1,5 +1,4 @@
--- Gerado por infra/postgres/tools/gen_seed.py. Não editar à mão: alterar o gerador e voltar a correr.
--- Password de todas as contas de teste: nextbid123. Moeda: euros.
+-- Dados de teste, gerados por infra/postgres/tools/gen_seed.py. Password de todas as contas: nextbid123.
 
 begin;
 

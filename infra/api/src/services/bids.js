@@ -1,19 +1,8 @@
-// Lances. O caminho crítico do sistema: tudo o que corre dentro de placeBidTx segura o lock do
-// leilão (`select ... for no key update` no produto), e todos os lances desse leilão esperam por ele.
-//
-// Por isso, dentro da transação fica só o que tem de ser atómico com o lance:
-//   lock do leilão -> validações -> lock dos saldos -> INSERT do lance -> escrow -> evento no outbox.
-// Os efeitos secundários (aviso ao licitador coberto, avisos aos favoritos, XP, mensagem no chat)
-// são feitos depois pelo worker, a partir do evento `bid.placed` (ver consumers/notifications.js).
-// O evento é gravado na mesma transação, por isso nunca se perde nem anuncia um lance que falhou.
-//
-// Porquê FOR NO KEY UPDATE e não FOR UPDATE (encontrado no teste de stress com o worker a correr):
-// cada INSERT numa tabela com chave estrangeira (notificações, chat, xp_logs...) pede um lock
-// FOR KEY SHARE na linha referenciada (o utilizador, o leilão). FOR UPDATE choca com esse lock;
-// com o worker a escrever avisos e XP em paralelo com os lances, isso dava deadlocks. Só
-// alteramos colunas que não são chave (saldo, estado), por isso FOR NO KEY UPDATE chega: os lances
-// do mesmo leilão continuam em fila (este modo choca consigo próprio), mas as verificações de FK
-// dos outros processos já não esperam por eles.
+// Lances. Dentro da transação fica só o que tem de ser atómico:
+// lock do leilão, validações, saldos, insert do lance e evento no outbox.
+// Os avisos, o XP e o chat são feitos depois pelo worker.
+// Usamos FOR NO KEY UPDATE em vez de FOR UPDATE porque com o worker a escrever
+// ao mesmo tempo o FOR UPDATE dava deadlocks.
 
 const db = require('../db/pool');
 const { fail, fmtCr } = require('../lib/http');
@@ -33,14 +22,14 @@ async function placeBid(userId, productId, amount, requestId = null) {
         throw err;
     }
 
-    // Só depois do commit: o evento de tempo real nunca anuncia um lance que acabou em rollback.
+    // só depois do commit avisa os browsers
     if (result.realtime) realtime.toAuction(productId, 'bid:new', result.realtime);
     return result.response;
 }
 
 function placeBidTx(userId, productId, amount, requestId) {
     return db.tx(async c => {
-        // 1. Lock do leilão: a partir daqui, os outros lances deste leilão esperam.
+        // 1. lock do leilão
         const p = (
             await c.query(
                 `select prd_start_price, prd_usr_id, prd_status, prd_name, prd_ends_at < now() as has_ended
@@ -49,8 +38,7 @@ function placeBidTx(userId, productId, amount, requestId) {
             )
         ).rows[0];
 
-        // 2. Pedido repetido (Idempotency-Key). Depois do lock: um pedido repetido em paralelo
-        //    espera pelo primeiro e vê o lance já gravado.
+        // 2. pedido repetido (Idempotency-Key)
         if (requestId) {
             const dup = await c.query(
                 `select b.bid_id, u.usr_balance from bid b join users u on u.usr_id = b.bid_usr_id
@@ -69,8 +57,7 @@ function placeBidTx(userId, productId, amount, requestId) {
         if (p.has_ended) throw fail('Este leilão já terminou.');
         if (p.prd_usr_id === userId) throw fail('Não podes licitar no teu próprio leilão.');
 
-        // 4. Lance mais alto atual e nº de lances, numa só ida à BD. O lock do passo 1 garante que
-        //    ninguém insere um lance neste leilão entretanto, por isso a contagem é exata.
+        // 4. lance mais alto e número de lances
         const prev = (
             await c.query(
                 `select bid_usr_id, bid_amount, (select count(*)::int from bid where bid_prd_id = $1) as total
@@ -83,7 +70,7 @@ function placeBidTx(userId, productId, amount, requestId) {
         const minimum = prev ? Number(prev.bid_amount) : Number(p.prd_start_price);
         if (amount <= minimum) throw fail(`A tua licitação deve ser superior a ${fmtCr(minimum)}`);
 
-        // 5. Locks nos saldos, sempre por ordem crescente de id (evita o deadlock do PHP).
+        // 5. lock dos saldos, sempre pela mesma ordem (evita deadlocks)
         const ids = [...new Set([userId, prev ? prev.bid_usr_id : userId])].sort((a, b) => a - b);
         const balances = (
             await c.query('select usr_id, usr_balance, usr_name from users where usr_id = any($1::int[]) order by usr_id for no key update', [ids])
@@ -130,7 +117,7 @@ function placeBidTx(userId, productId, amount, requestId) {
             `Licitação no leilão #${productId}`,
         ]);
 
-        // 8. Evento para o worker (um INSERT em vez de XP + avisos + chat com o lock preso)
+        // 8. evento para o worker
         const bidderName = me.usr_name || 'Alguém';
         await outbox.enqueue(
             c,

@@ -12,9 +12,7 @@ const router = express.Router();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const stripTags = s => s.replace(/<[^>]*>/g, '');
 
-// ── Perfil ───────────────────────────────────────────────────────────────
-// No PHP qualquer utilizador autenticado via o email, o saldo e a data de nascimento de
-// qualquer outro. Agora esses campos só vão para o próprio (ou para um admin).
+// Perfil (email, saldo e data de nascimento só para o próprio ou admin)
 get(router, '/profile', requireAuth, async (req, res) => {
     const userId = int(req.query.user_id);
     if (userId <= 0) throw fail('ID de utilizador inválido.');
@@ -43,8 +41,7 @@ post(router, '/update_profile', requireAuth, async (req, res) => {
     if (password) {
         if (password.length < 8) throw fail('A password deve ter no mínimo 8 caracteres.');
         if (Buffer.byteLength(password) > 72) throw fail('A password não pode exceder 72 caracteres.');
-        // Mudar a password exige a atual: quem apanhar uma sessão aberta (ex.: um computador
-        // esquecido com o site aberto) não consegue trocar a password e ficar com a conta.
+        // mudar a password pede a atual
         if (!currentPassword) throw fail('Indica a password atual para a alterar.');
         if (!(await users.checkPassword(req.user.id, currentPassword))) throw fail('A password atual está incorreta.');
         if (password === currentPassword) throw fail('A nova password tem de ser diferente da atual.');
@@ -55,8 +52,7 @@ post(router, '/update_profile', requireAuth, async (req, res) => {
 
     const updated = await users.updateProfile(req.user.id, { name, email, password, bio, location });
 
-    // Com a password nova, todas as sessões antigas deixam de valer (incluindo esta).
-    // Esta recebe já um token novo, para a pessoa continuar com sessão iniciada.
+    // password nova: as outras sessões acabam e esta recebe um token novo
     if (password && updated) {
         const { token, expiresAt } = signToken(updated);
         return res.json({
@@ -69,10 +65,7 @@ post(router, '/update_profile', requireAuth, async (req, res) => {
     res.json({ status: 'success', message: 'Dados atualizados com sucesso!' });
 });
 
-// ── Autenticação de dois fatores (2FA) ──────────────────────────────────
-// 1. twofa_setup: gera o segredo e devolve o código QR (a 2FA ainda não fica ativa)
-// 2. twofa_enable: com o primeiro código da app, confirma e ativa
-// 3. twofa_disable: com a password e um código, desativa
+// 2FA: setup (QR code), enable (confirma com um código) e disable (password + código)
 post(router, '/twofa_setup', requireAuth, async (req, res) => {
     const { secret, otpauth, qr } = await twofa.setup(req.user.id, req.user.email);
     res.json({ status: 'success', secret, otpauth, qr });
@@ -93,7 +86,7 @@ post(router, '/twofa_disable', requireAuth, async (req, res) => {
     res.json({ status: 'success', message: 'Autenticação de dois fatores desativada.' });
 });
 
-// ── Fotografia ───────────────────────────────────────────────────────────
+// Fotografia
 post(router, '/update_photo', requireAuth, async (req, res) => {
     const err = await uploads.run(uploads.avatar, req, res);
     if (err) {
@@ -122,7 +115,7 @@ post(router, '/delete_photo', requireAuth, async (req, res) => {
     res.json({ status: 'success', message: 'Foto removida.' });
 });
 
-// ── Notificações ─────────────────────────────────────────────────────────
+// Notificações
 get(router, '/get_all_notifications', requireAuth, async (req, res) => {
     const limit = Math.min(Math.max(int(req.query.limit, 50), 1), 500);
     const rows = await notifications.list(req.user.id, limit);

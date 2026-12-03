@@ -1,5 +1,4 @@
-// Logs com o identificador da instância, para se perceber nos `docker compose logs`
-// qual das 2 APIs (ou dos workers) fez o quê.
+// Logs com o nome da instância.
 const { instanceId } = require('../config');
 
 const stamp = () => new Date().toISOString();

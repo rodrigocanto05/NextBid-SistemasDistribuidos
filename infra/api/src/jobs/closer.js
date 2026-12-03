@@ -1,9 +1,5 @@
-// Fecho de leilões (corre só na instância líder, ver jobs/leader.js). Substitui o
-// executarLazyCron() do PHP, que fechava leilões "à boleia" de pedidos: com 2 instâncias seriam
-// 3 processos a tentar fechar o mesmo leilão ao mesmo tempo.
-//
-// Mesmo que por um instante haja duas líderes, closeOne() usa `for no key update skip locked` e só fecha
-// leilões com estado 'active': nenhum leilão é pago duas vezes.
+// Fecha os leilões que acabaram. Só corre na API líder.
+// O "skip locked" garante que o mesmo leilão não é fechado duas vezes.
 
 const auctions = require('../services/auctions');
 const log = require('../lib/log');

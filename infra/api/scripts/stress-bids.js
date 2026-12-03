@@ -20,7 +20,7 @@ const newAuction = seller => api.newAuction(seller, { name: 'Leilão de stress' 
     const auctions = [await retry(() => newAuction(seller)), await retry(() => newAuction(seller))];
     console.log('  preparação concluída; a disparar lances');
 
-    // Valores crescentes mas com colisões propositadas (vários pedidos com o mesmo valor)
+    // valores a subir, com alguns repetidos de propósito
     const jobs = [];
     for (let i = 0; i < BIDS; i++) {
         const u = bidders[i % USERS];

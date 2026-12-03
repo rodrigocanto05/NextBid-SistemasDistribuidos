@@ -62,8 +62,7 @@ function sessionResponse(u) {
     };
 }
 
-// Login, passo 1: email + password. Sem 2FA, devolve logo a sessão. Com 2FA ativa, devolve
-// status '2fa_required' e um desafio de 5 minutos; a sessão só é dada no passo 2.
+// login passo 1: email e password. Com 2FA ativa devolve um desafio em vez da sessão
 post(router, '/login', async (req, res) => {
     const email = str(req.body && req.body.email).trim();
     const password = str(req.body && req.body.password);
@@ -82,14 +81,14 @@ post(router, '/login', async (req, res) => {
     res.json(sessionResponse(u));
 });
 
-// Login, passo 2 (só com 2FA): desafio do passo 1 + código da app de autenticação.
+// login passo 2 (só com 2FA): desafio + código da app
 post(router, '/login_2fa', async (req, res) => {
     const { userId, tv } = verifyChallenge(req.body && req.body.challenge);
     const code = str(req.body && req.body.code).trim();
     if (!code) throw fail('Indica o código de 6 dígitos.');
 
     const u = await users.getById(userId);
-    // tv diferente = a password mudou (ou houve "terminar todas as sessões") depois do passo 1
+    // tv diferente: a password mudou entretanto
     if (!u || !u.usr_2fa_enabled || u.usr_token_version !== tv) {
         throw new HttpError(401, 'O pedido de login expirou. Inicia sessão novamente.');
     }
@@ -99,13 +98,13 @@ post(router, '/login_2fa', async (req, res) => {
     res.json(sessionResponse(u));
 });
 
-// Logout desta sessão: o token fica revogado (PostgreSQL) até à data em que expiraria.
+// logout: o token fica revogado
 post(router, '/logout', requireAuth, async (req, res) => {
     await tokens.revoke(req.user.jti, req.user.exp);
     res.json({ status: 'success', message: 'Sessão terminada.' });
 });
 
-// Logout de todas as sessões: incrementa a versão; todos os tokens antigos deixam de valer.
+// logout de todas as sessões
 post(router, '/logout_all', requireAuth, async (req, res) => {
     await tokens.revokeAll(req.user.id);
     res.json({ status: 'success', message: 'Todas as sessões terminadas.' });

@@ -1,5 +1,4 @@
-// Wallet modal — persists deposits via /api/transactions/deposit.php
-// and refreshes the localStorage cache so the navbar/profile stay in sync.
+// Janela da carteira (carregar saldo).
 window.NB = window.NB || {};
 
 NB.mountWalletModal = function () {
@@ -121,10 +120,7 @@ NB.openWalletModal = function () {
     document.getElementById('wallet-modal')?.classList.add('open');
 };
 
-// Refresh cached user data (balance + photo) from the server and patch the
-// visible navbar/profile elements in place. We deliberately do NOT call
-// renderNavbar here — that would wipe the dropdown / logout button event
-// listeners and create a render loop with the renderNavbar → refreshWallet wiring.
+// atualiza o saldo e a foto a partir do servidor, sem voltar a desenhar a navbar
 NB.refreshWallet = async function () {
     const user = NB.getCurrentUser();
     if (!user?.token || !user.id) return;
@@ -136,7 +132,7 @@ NB.refreshWallet = async function () {
         const newBal = Number(p.usr_balance ?? 0);
         const newPh  = p.usr_photo || '';
 
-        // Persist both to localStorage so future page loads have them up-to-date.
+        // guarda no localStorage
         let changed = false;
         if (Number(user.wallet ?? 0) !== newBal) { user.wallet = newBal; changed = true; }
         if ((user.photo || '') !== newPh)        { user.photo  = newPh; changed = true; }
@@ -164,5 +160,5 @@ NB.refreshWallet = async function () {
             const wantSrc = NB.avatarSrc(newPh);
             if (navAvatar.src !== wantSrc) navAvatar.src = wantSrc;
         }
-    } catch (e) { /* offline — keep cached */ }
+    } catch (e) { /* sem rede: fica o que está guardado */ }
 };

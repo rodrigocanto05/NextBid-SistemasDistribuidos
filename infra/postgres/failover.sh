@@ -1,21 +1,6 @@
 #!/usr/bin/env bash
-# Failover manual da base de dados: promove a réplica mais adiantada a principal.
-#
-# Uso (corre dentro de qualquer contentor PostgreSQL que esteja vivo; funciona em PowerShell):
-#   docker compose exec pg-replica1 failover.sh            # só promove se o principal estiver em baixo
-#   docker compose exec pg-replica1 failover.sh --force    # troca planeada, com o principal vivo
-#
-# Passos:
-#   1. Confirma que o principal está mesmo em baixo (deteção de falha).
-#   2. Escolhe, entre as réplicas vivas, a que recebeu mais WAL. Com replicação síncrona
-#      'ANY 1', pelo menos uma réplica tem todos os commits confirmados; promover a mais
-#      adiantada garante que nenhum lance aceite se perde.
-#   3. Promove-a (pg_promote). A timeline sobe: é assim que a API distingue o principal novo
-#      de um principal antigo que volte a aparecer.
-#   4. Aponta as outras réplicas para o novo principal. Sem isto, a nova principal ficava sem
-#      réplicas e, com replicação síncrona, as escritas bloqueavam.
-#   5. O antigo principal, quando voltar (docker compose start pg-primary), é detetado pelo
-#      pg-node.sh e volta como réplica. Não é preciso fazer nada.
+# Failover manual: promove a réplica mais adiantada.
+# Uso: docker compose exec pg-replica1 failover.sh [--force]
 set -Eeuo pipefail
 
 PG_NODES="${PG_NODES:?PG_NODES em falta}"
@@ -62,7 +47,7 @@ if [ "${#replicas[@]}" -eq 0 ]; then
     exit 1
 fi
 
-# Réplica com o LSN mais alto (compara-se no próprio PostgreSQL, que sabe ordenar pg_lsn)
+# réplica com o LSN mais alto
 best=""
 best_lsn="0/0"
 for r in "${replicas[@]}"; do

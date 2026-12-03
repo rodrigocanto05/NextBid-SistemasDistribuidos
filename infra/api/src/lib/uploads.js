@@ -1,8 +1,4 @@
-// Uploads de imagens.
-//
-// Com 2 instâncias, uma imagem gravada no disco da api1 não existiria na api2. Por isso
-// UPLOAD_DIR é um volume Docker partilhado pelas 2 APIs e servido diretamente pelo Nginx em
-// /backend/uploads/. O caminho guardado na BD continua igual ao do PHP: "uploads/products/<ficheiro>".
+// Uploads de imagens. A pasta é um volume partilhado pelas 2 APIs e servido pelo Nginx.
 
 const fs = require('fs');
 const path = require('path');
@@ -54,10 +50,10 @@ const avatar = multer({
     },
 }).single('photo');
 
-// Corre o middleware do multer como promessa e devolve o erro (se houver) em vez de o lançar.
+// corre o multer e devolve o erro em vez de o lançar
 const run = (mw, req, res) => new Promise(resolve => mw(req, res, err => resolve(err || null)));
 
-// "uploads/products/x.jpg" -> caminho em disco (só dentro de UPLOAD_DIR)
+// caminho na BD -> caminho no disco
 function diskPath(dbPath) {
     const rel = String(dbPath || '').replace(/^uploads\//, '');
     const full = path.resolve(config.uploadDir, rel);

@@ -1,10 +1,4 @@
-// Chat de cada leilão. As mensagens de sistema ("licitou", "terminou") são escritas pelo worker
-// (consumers/notifications.js) e pelo create() dos leilões, com services/common.js#chatSystem.
-//
-// Ordem por cht_id (e não por cht_created_at): o frontend pede só as mensagens novas com
-// after_id = último id recebido. now() é a hora de INÍCIO da transação, por isso duas mensagens
-// escritas em paralelo podiam ficar com created_at numa ordem e ids na outra; ordenar por data e
-// continuar a partir do id repetia mensagens no ecrã. O id cresce pela ordem de escrita.
+// Chat de cada leilão. Ordenado por id, que cresce pela ordem em que as mensagens são escritas.
 
 const db = require('../db/pool');
 const { fail } = require('../lib/http');

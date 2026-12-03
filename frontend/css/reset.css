@@ -1,7 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=EB+Garamond:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
-    /* ─── Brand ─────────────────────────────────────── */
+    /* Marca */
     --primary:           #2F4858;
     --primary-hover:     #0B1220;
     --logo-navy:         #0F2A44;
@@ -13,24 +13,24 @@
     --gold-faint:        rgba(212, 175, 55, 0.10);
     --gold-border:       rgba(212, 175, 55, 0.30);
 
-    /* ─── Backgrounds (DS exatos) ───────────────────── */
+    /* Fundos */
     --bg-base:           #0B1220;
     --bg-deep:           #0F172A;
     --bg-panel:          #111827;
     --bg-card:           #151B2B;
 
-    /* ─── Text ──────────────────────────────────────── */
+    /* Texto */
     --text-white:        #FFFFFF;
     --text-secondary:    #B0B8C1;
     --text-soft:         rgba(255, 255, 255, 0.80);
     --text-muted:        rgba(255, 255, 255, 0.60);
     --text-faint:        rgba(255, 255, 255, 0.40);
 
-    /* ─── Status (DS exatos) ────────────────────────── */
+    /* Estados */
     --success:           #22C55E;
     --danger:            #EF4444;
 
-    /* ─── Typography tokens (DS) ────────────────────── */
+    /* Tipografia */
     --font-heading:      'EB Garamond', Garamond, 'Times New Roman', serif;
     --font-body:         'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
@@ -42,7 +42,7 @@
     --fs-normal:         16px;   --lh-normal: 22.4px;
     --fs-small:          14px;   --lh-small:  19.6px;
 
-    /* ─── Spacing scale (DS) ────────────────────────── */
+    /* Espaçamentos */
     --space-1:           8px;
     --space-2:           16px;
     --space-3:           24px;
@@ -54,19 +54,19 @@
     --space-9:           96px;
     --space-10:          120px;
 
-    /* ─── Shape ─────────────────────────────────────── */
+    /* Cantos */
     --radius-sm:         6px;
     --radius-md:         10px;
     --radius-lg:         12px;
     --radius-xl:         16px;
     --radius-full:       999px;
 
-    /* ─── Shadow ────────────────────────────────────── */
+    /* Sombras */
     --shadow-sm:         0 2px 8px rgba(0, 0, 0, 0.20);
     --shadow-md:         0 6px 24px rgba(0, 0, 0, 0.35);
     --shadow-lg:         0 12px 48px rgba(0, 0, 0, 0.50);
 
-    /* ─── Motion ────────────────────────────────────── */
+    /* Animações */
     --t-fast:            0.15s ease;
     --t-base:            0.25s ease;
     --t-slow:            0.4s ease;

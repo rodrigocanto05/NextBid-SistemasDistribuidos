@@ -23,7 +23,7 @@ async function register({ name, email, password, gender, birthdate, bio, locatio
     return { xp };
 }
 
-// Utilizador com estas credenciais, ou null. O email não distingue maiúsculas (índice em lower()).
+// devolve o utilizador se o email e a password estiverem certos
 async function verifyCredentials(email, password) {
     const { rows } = await db.read('select * from users where lower(usr_email) = lower($1)', [email]);
     const u = rows[0];
@@ -31,13 +31,13 @@ async function verifyCredentials(email, password) {
     return u;
 }
 
-// Linha completa do utilizador (para emitir a sessão no 2.º passo do login com 2FA)
+// utilizador completo (login com 2FA)
 async function getById(userId) {
     const { rows } = await db.read('select * from users where usr_id = $1', [userId]);
     return rows[0] || null;
 }
 
-// true se a password indicada for a atual do utilizador (confirmação antes de a mudar)
+// true se for a password atual
 async function checkPassword(userId, password) {
     const { rows } = await db.read('select usr_password from users where usr_id = $1', [userId], { primaryOnly: true });
     return !!rows[0] && (await bcrypt.compare(password, rows[0].usr_password));
@@ -61,9 +61,7 @@ async function getProfile(userId) {
     return rows[0] || null;
 }
 
-// Só os campos presentes são alterados. Mudar a password termina todas as sessões
-// (usr_token_version + 1); devolve os dados necessários para a rota emitir um token novo
-// para a sessão atual, que assim continua aberta.
+// atualiza só os campos enviados. Mudar a password termina as outras sessões
 async function updateProfile(userId, { name, email, password, bio, location }) {
     const sets = [];
     const params = [];
@@ -94,7 +92,7 @@ async function updateProfile(userId, { name, email, password, bio, location }) {
     }
 }
 
-// Troca a fotografia e devolve o caminho da antiga (para apagar o ficheiro depois do commit).
+// troca a foto e devolve o caminho da antiga
 async function replacePhoto(userId, dbPath) {
     return db.tx(async c => {
         const r = await c.query('select usr_photo from users where usr_id = $1 for no key update', [userId]);

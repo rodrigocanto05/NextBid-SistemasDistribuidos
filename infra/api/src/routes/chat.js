@@ -1,6 +1,4 @@
 // /api/chat/*  (get, send)
-// O modo ?debug=1 do PHP (enviar como qualquer utilizador a partir de "localhost") não foi portado:
-// atrás do Nginx todos os pedidos vêm da mesma rede interna e isso abria um buraco de segurança.
 const express = require('express');
 const chat = require('../services/chat');
 const { requireAuth } = require('../lib/auth');

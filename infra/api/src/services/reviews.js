@@ -1,4 +1,4 @@
-// Avaliações: o vencedor de um leilão concluído avalia o vendedor (uma vez por leilão).
+// Avaliações: o vencedor avalia o vendedor (uma vez por leilão).
 
 const db = require('../db/pool');
 const { fail } = require('../lib/http');

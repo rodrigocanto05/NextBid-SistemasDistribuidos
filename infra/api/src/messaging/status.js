@@ -1,5 +1,4 @@
-// Estado do RabbitMQ para a página /estado, lido da API de gestão (porta 15672, rede interna).
-// Nunca lança: com o broker em baixo devolve { up: false } e a página pinta-o de vermelho.
+// Estado do RabbitMQ para a página /estado (API de gestão, porta 15672).
 
 const config = require('../config');
 

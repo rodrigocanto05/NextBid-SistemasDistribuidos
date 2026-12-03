@@ -1,28 +1,7 @@
-// Acesso à base de dados com descoberta do nó principal.
-//
-// Há 3 nós PostgreSQL (DB_HOSTS). Só um aceita escritas (o principal); os outros são réplicas
-// em modo de leitura. Depois de um failover o principal muda de nó, e o driver `pg` do Node
-// não suporta vários hosts. Por isso:
-//
-//   1. discover() pergunta a cada nó `pg_is_in_recovery()`. Os que respondem `false` são principais.
-//   2. Se houver mais do que um principal (o antigo voltou sem saber que foi substituído),
-//      fica o da timeline mais alta: cada promoção incrementa a timeline, por isso o nó
-//      promovido mais recentemente ganha sempre.
-//   3. Um erro de ligação, ou um "read-only transaction" (falámos com uma réplica), invalida
-//      o principal atual e força nova descoberta.
-//   4. A cada DISCOVERY_INTERVAL_MS a descoberta corre em segundo plano, para apanhar
-//      failovers mesmo sem pedidos a falhar.
-//
-// Modo só de leitura: sem principal (caiu e ainda não houve failover), as leituras passam para
-// uma réplica. Com replicação síncrona ANY 1 há sempre uma réplica com tudo o que foi confirmado,
-// por isso o site continua a mostrar leilões, imagens e descrições; só as escritas falham (503).
-//
-// Repetições (slides de Sis-Dis, protocolo request-reply):
-//   * Leituras (db.read) repetem-se uma vez depois de nova descoberta: são idempotentes.
-//   * Transações (db.tx) só se repetem se a falha foi ao obter a ligação (nada foi enviado)
-//     ou por deadlock/serialização (o PostgreSQL já fez rollback). Uma ligação que cai a
-//     meio de um COMMIT não se repete: não sabemos se o commit aconteceu, e repetir podia
-//     duplicar um lance. Devolve-se 503 e o cliente decide.
+// Ligação ao PostgreSQL (3 nós: 1 principal e 2 réplicas).
+// Vai descobrindo qual é o nó principal, porque muda depois de um failover.
+// Sem principal, as leituras vão a uma réplica e as escritas dão 503.
+// As leituras repetem-se uma vez se a ligação falhar. As transações não, para não duplicar lances.
 
 const { Pool, Client } = require('pg');
 const config = require('../config');
@@ -36,9 +15,9 @@ const CONNECTION_ERROR_CODES = new Set([
     'ECONNREFUSED', 'ECONNRESET', 'ENOTFOUND', 'EAI_AGAIN', 'ETIMEDOUT', 'EHOSTUNREACH', 'EPIPE',
     '57P01', // admin_shutdown
     '57P02', // crash_shutdown
-    '57P03', // cannot_connect_now (a arrancar ou em recovery)
+    '57P03', // nó a arrancar
     '08000', '08001', '08003', '08004', '08006', // connection_exception
-    '25006', // read_only_sql_transaction: estamos a falar com uma réplica
+    '25006', // é uma réplica
 ]);
 const RETRYABLE_TX_CODES = new Set(['40P01', '40001']); // deadlock, serialization_failure
 
@@ -69,11 +48,11 @@ class Database {
         this.primary = null; // { host, port, timeline }
         this.discovering = null;
         this.timer = null;
-        this.replicaPools = new Map(); // "host:port" -> Pool pequeno, só para o modo só de leitura
-        this.readOnlyFrom = null;      // réplica usada na última leitura sem principal
+        this.replicaPools = new Map(); // pools das réplicas (modo só de leitura)
+        this.readOnlyFrom = null;      // última réplica usada
         this.readOnlyAt = 0;
-        this.noPrimarySince = null;    // instante da última descoberta sem principal
-        this.lastProbe = [];           // resultado da última descoberta (nós em baixo / réplicas)
+        this.noPrimarySince = null;    // desde quando não há principal
+        this.lastProbe = [];           // resultado da última descoberta
     }
 
     connOptions(node) {
@@ -132,7 +111,7 @@ class Database {
             throw new Error('No primary database available');
         }
 
-        // Mais do que um principal: fica o da timeline mais alta (o promovido mais recentemente).
+        // mais do que um principal: fica o de timeline mais alta
         primaries.sort((a, b) => b.timeline - a.timeline);
         if (primaries.length > 1) {
             log.warn(`vários nós dizem ser principal: ${primaries.map(fmtNode).join(', ')}; uso ${fmtNode(primaries[0])}`);
@@ -169,8 +148,7 @@ class Database {
         this.setPrimary(null);
     }
 
-    // wait=false: se a última descoberta já não encontrou principal, falha logo em vez de
-    // esperar por outra (que demora o timeout de ligação ao nó em baixo).
+    // wait=false: se não havia principal, falha logo
     async getPool({ wait = true } = {}) {
         if (this.pool) return this.pool;
         if (!wait && this.noPrimarySince) throw unavailable();
@@ -195,8 +173,7 @@ class Database {
         for (const p of this.replicaPools.values()) await p.end().catch(() => {});
     }
 
-    // Leitura idempotente: repete uma vez noutro principal se a ligação falhar; sem principal,
-    // lê de uma réplica (opts.primaryOnly desliga isto).
+    // leitura: repete uma vez; sem principal lê de uma réplica
     async read(text, params = [], opts = {}) {
         for (let attempt = 0; ; attempt++) {
             try {
@@ -226,8 +203,7 @@ class Database {
     }
 
     async readFromReplica(text, params) {
-        // Ordem: a réplica que respondeu da última vez, depois os nós que estavam vivos na última
-        // descoberta, e só no fim os que estavam em baixo (cada tentativa a um nó morto custa o timeout).
+        // primeiro a réplica da última vez, depois os nós vivos, por fim os que estavam em baixo
         const down = new Set(this.lastProbe.filter(r => r.down).map(r => r.host));
         const rank = n => (n.host === this.readOnlyFrom ? 0 : down.has(n.host) ? 2 : 1);
         const nodes = this.cfg.hosts.map(parseHost).sort((a, b) => rank(a) - rank(b));
@@ -247,7 +223,7 @@ class Database {
         throw unavailable();
     }
 
-    // true se a última leitura (nos últimos 10 s) foi servida por uma réplica
+    // true se a última leitura (últimos 10 s) veio de uma réplica
     readOnly() {
         return !this.primary && Date.now() - this.readOnlyAt < 10000 ? this.readOnlyFrom : null;
     }
@@ -275,7 +251,7 @@ class Database {
             } catch (err) {
                 if (err instanceof HttpError) throw err;
                 if (isConnectionError(err) && attempt === 0) {
-                    this.invalidate(); // nada foi enviado: é seguro tentar no novo principal
+                    this.invalidate(); // ainda não enviou nada, pode repetir
                     continue;
                 }
                 this.invalidate();
@@ -306,10 +282,7 @@ class Database {
         }
     }
 
-    // Estado de cada nó PostgreSQL, para a página "Arquitetura ao vivo" (/estado).
-    // Para as réplicas, o atraso é a diferença (em bytes de WAL) entre o que o principal já
-    // escreveu e o que a réplica já aplicou. As colunas de pg_stat_wal_receiver precisam do
-    // papel pg_monitor (dado ao utilizador da aplicação no 03_grants.sh).
+    // estado de cada nó para a página /estado (papel, timeline, atraso das réplicas)
     async cluster() {
         const nodes = this.cfg.hosts.map(parseHost);
         const results = await Promise.all(

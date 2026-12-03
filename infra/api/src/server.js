@@ -1,9 +1,4 @@
-// Processo API (api1, api2): HTTP + Socket.IO + jobs da instância líder.
-//
-//   pedido HTTP -> app.js (middlewares) -> routes/ -> services/ -> db/pool.js (principal atual)
-//   lance aceite -> outbox (mesma transação) -> relay da líder -> RabbitMQ -> worker.js
-//
-// O worker (src/worker.js) é outro processo, com a mesma imagem Docker.
+// Arranque da API (api1 e api2): HTTP, Socket.IO e tarefas do líder.
 
 const http = require('http');
 const config = require('./config');
@@ -20,17 +15,17 @@ const { ignoreUnhandledRejections, onShutdown } = require('./lib/process');
 ignoreUnhandledRejections();
 
 const server = http.createServer(createApp());
-realtime.init(server); // Socket.IO + adaptador Redis (eventos entre as 2 APIs)
+realtime.init(server); // Socket.IO + Redis
 
-db.start(); //            descoberta do principal PostgreSQL
-schema.check(); //        avisa nos logs se faltar aplicar migrações
-publisher.start(); //     ligação ao RabbitMQ (não bloqueia: sem broker, os eventos esperam no outbox)
-jobs.start(); //          eleição de líder + fecho de leilões + relay do outbox + limpeza
+db.start(); // ligação ao PostgreSQL
+schema.check(); // verifica as migrações
+publisher.start(); // ligação ao RabbitMQ
+jobs.start(); // tarefas do líder
 
 server.listen(config.port, () => log.info(`API a ouvir na porta ${config.port}`));
 
 onShutdown(async () => {
-    await jobs.stop(); // liberta a liderança já, em vez de esperar que a ligação caia
+    await jobs.stop(); // larga a liderança
     await realtime.close();
     await new Promise(resolve => server.close(resolve));
     await publisher.close();

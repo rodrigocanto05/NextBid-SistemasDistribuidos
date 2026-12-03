@@ -28,8 +28,7 @@ NB.initTicker = function () {
                 </a>`;
             }).join('');
 
-            // Repeat items until the track is at least 2× the viewport wide so
-            // the -50% scroll loop never exposes empty space at any zoom level.
+            // repete os itens para a faixa nunca ficar vazia
             track.innerHTML = items + items;
             NB._padTickerToFit(track, items);
         })
@@ -42,8 +41,7 @@ NB.initTicker = function () {
 };
 
 NB._padTickerToFit = function (track, oneSetHtml) {
-    // Inserts copies *in pairs* so the total stays even — the -50% scroll
-    // animation only loops seamlessly when the two halves of the track match.
+    // acrescenta cópias aos pares para a animação ficar contínua
     const target = () => Math.max(window.innerWidth * 2, 1200);
     const grow = () => {
         let safety = 12;

@@ -1,5 +1,4 @@
-// Notificações de um utilizador (sino e página de notificações).
-// São criadas pelo worker a partir dos eventos (consumers/notifications.js) e pelo job de favoritos.
+// Notificações de um utilizador.
 
 const db = require('../db/pool');
 const { HttpError, fail } = require('../lib/http');

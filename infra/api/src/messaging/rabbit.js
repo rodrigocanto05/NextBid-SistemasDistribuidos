@@ -1,14 +1,5 @@
-// Ligação ao RabbitMQ com religação automática.
-//
-// O amqplib não volta a ligar sozinho quando a ligação cai. Este cliente:
-//   * liga com espera crescente (0,5 s, 1 s, 2 s ... até 5 s) até conseguir;
-//   * a cada (re)ligação cria um canal, declara a topologia (`topology`) e corre `setup` (no worker:
-//     prefetch e subscrição das filas). Nada fica a depender do estado da ligação anterior;
-//   * se só o canal fechar (erro de protocolo), fecha a ligação para recomeçar do zero;
-//   * isReady() deixa quem publica decidir logo, sem ficar pendurado à espera do broker. O relay
-//     do outbox tenta mais tarde: os eventos continuam guardados no PostgreSQL.
-//
-// Um processo = uma ligação = um canal. Chega para este volume e simplifica a recuperação.
+// Ligação ao RabbitMQ que volta a ligar sozinha (o amqplib não o faz).
+// Em cada ligação declara as filas e corre o setup.
 
 const amqp = require('amqplib');
 const log = require('../lib/log');
@@ -20,14 +11,7 @@ const withTimeout = (promise, ms, what) =>
     ]);
 
 class RabbitClient {
-    /**
-     * @param {object} opts
-     * @param {string} opts.url              amqp://utilizador:password@host:5672
-     * @param {string} opts.name             aparece na consola do RabbitMQ (ligações) e na página /estado
-     * @param {boolean} [opts.confirm]       canal com confirmações do broker (quem publica)
-     * @param {(ch: import('amqplib').Channel) => Promise<void>} opts.topology  declara exchanges/filas
-     * @param {(ch: import('amqplib').Channel) => Promise<void>} [opts.setup]   ex.: prefetch + consume
-     */
+    // opts: url, name, confirm, topology, setup
     constructor({ url, name, confirm = false, topology, setup = async () => {} }) {
         this.url = url;
         this.name = name;
@@ -74,7 +58,7 @@ class RabbitClient {
             if (wasUp) this.markDown('ligação perdida');
             this.schedule();
         });
-        // Alarme de memória/disco no broker: publicar ficaria pendurado; o relay espera.
+        // broker sem memória/disco
         conn.on('blocked', reason => {
             this.blocked = true;
             log.warn(`RabbitMQ bloqueou as publicações: ${reason}`);
@@ -88,7 +72,7 @@ class RabbitClient {
             const ch = this.confirm ? await conn.createConfirmChannel() : await conn.createChannel();
             ch.on('error', err => log.warn(`RabbitMQ (canal): ${err.message}`));
             ch.on('close', () => {
-                // Canal fechado com a ligação aberta = erro de protocolo: recomeça do zero
+                // canal fechado com a ligação aberta: recomeça
                 if (this.channel === ch && this.conn === conn && !this.stopping) conn.close().catch(() => {});
             });
             await this.topology(ch);
@@ -126,9 +110,7 @@ class RabbitClient {
         return this.ready && !this.blocked && !!this.channel;
     }
 
-    // Publica um lote e espera que o broker confirme TODAS as mensagens (publisher confirms).
-    // Só depois disso é que o relay marca os eventos como publicados no outbox.
-    // `mandatory`: uma mensagem sem fila de destino volta para trás em vez de desaparecer.
+    // publica um lote e espera que o broker confirme todas as mensagens
     async publishAll(exchange, messages, timeoutMs = 5000) {
         const ch = this.channel;
         if (!this.confirm || !ch || !this.isReady()) throw new Error('RabbitMQ indisponível');
@@ -145,7 +127,7 @@ class RabbitClient {
             ch.removeListener('return', onReturn);
         }
         if (returned.length) {
-            // Alguém apagou a fila? Volta a declarar a topologia e falha o lote (será repetido).
+            // mensagem sem fila: volta a declarar as filas e falha o lote
             await this.topology(ch).catch(() => {});
             throw new Error(`${returned.length} mensagem(ns) sem fila de destino (ex.: evento ${returned[0]})`);
         }

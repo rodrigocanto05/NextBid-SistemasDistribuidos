@@ -1,4 +1,4 @@
-// Navbar user-card + dropdown + wallet trigger + quick logout (with confirm)
+// Navbar: utilizador, menu, carteira e logout
 window.NB = window.NB || {};
 
 NB.renderNavbar = function () {

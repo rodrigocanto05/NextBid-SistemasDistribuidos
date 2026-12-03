@@ -1,4 +1,4 @@
-// Auction detail page — chat via polling
+// Página do leilão
 (function () {
     const BIDS_REFRESH_MS = 8000;
     const CHAT_POLL_MS    = 2500;
@@ -26,8 +26,7 @@
 
         bidsTimer = setInterval(loadBids, BIDS_REFRESH_MS);
 
-        // Tempo real (Socket.IO): um lance feito noutra janela, mesmo tratado por outra
-        // instância da API, atualiza a página logo. O polling acima fica como rede de segurança.
+        // tempo real: lances feitos noutra janela aparecem logo (o polling fica como reserva)
         if (NB.Realtime) {
             const refresh = () => { loadAuction(); loadBids(); pollChat(); };
             NB.Realtime.watchAuction(productId, {
@@ -46,9 +45,7 @@
         renderChatUI();
     }
 
-    // ─────────────────────────────────────────────────────────────
-    //  Auction
-    // ─────────────────────────────────────────────────────────────
+    // Leilão
 
     async function loadAuction() {
         try {
@@ -170,7 +167,7 @@
         setText('la-seller-rating',  rating);
         setText('la-seller-reviews', auction.seller_reviews || 0);
 
-        // Link the whole card to the seller's public profile (read-only view).
+        // cartão do vendedor leva ao perfil dele
         const link = document.getElementById('la-seller-link');
         if (link && auction.seller_id) {
             link.href = `../Perfil.html?user_id=${encodeURIComponent(auction.seller_id)}`;
@@ -186,9 +183,7 @@
         NB.iniciarCronometro(auction.prd_ends_at, el);
     }
 
-    // ─────────────────────────────────────────────────────────────
-    //  Bid form
-    // ─────────────────────────────────────────────────────────────
+    // Formulário de licitação
 
     function configureBidSection(currentBid) {
         const form     = document.getElementById('la-bid-form');
@@ -310,9 +305,7 @@
         });
     }
 
-    // ─────────────────────────────────────────────────────────────
-    //  Bids history (polled)
-    // ─────────────────────────────────────────────────────────────
+    // Histórico de licitações
 
     async function loadBids() {
         try {
@@ -360,9 +353,7 @@
         });
     }
 
-    // ─────────────────────────────────────────────────────────────
-    //  Chat — polling
-    // ─────────────────────────────────────────────────────────────
+    // Chat
 
     function startChatPolling() {
         pollChat();
@@ -380,10 +371,10 @@
                 renderChatMessages(msgs, append);
                 lastChatId = Number(data.last_id || lastChatId);
             } else if (lastChatId === 0) {
-                // First poll, no messages at all → ensure empty state
+                // ainda sem mensagens
                 renderChatUI();
             }
-        } catch { /* network blip — next tick will retry */ }
+        } catch { /* falha de rede: tenta outra vez */ }
     }
 
     function renderChatMessages(msgs, append) {
@@ -503,9 +494,7 @@
         }
     }
 
-    // ─────────────────────────────────────────────────────────────
-    //  Owner: delete
-    // ─────────────────────────────────────────────────────────────
+    // Dono do leilão: cancelar
 
     function configureOwnerSection() {
         const section = document.getElementById('la-owner-actions');
@@ -525,7 +514,7 @@
 
         section.hidden = false;
 
-        // Check if already reviewed (look in seller's reviews for one from this user)
+        // ver se já avaliou o vendedor
         try {
             const res = await NB.apiGet(`/api/reviews/get_for_seller.php?seller_id=${auction.seller_id}`);
             const reviews = (res?.reviews) || [];
@@ -542,7 +531,7 @@
                     status.innerHTML = `Já avaliaste: <strong>${stars}</strong>`;
                 }
             }
-        } catch { /* ignore — let user attempt and backend rejects */ }
+        } catch { /* ignora, o backend recusa se já avaliou */ }
     }
 
     function wireRateModal() {
@@ -630,9 +619,7 @@
         }
     }
 
-    // ─────────────────────────────────────────────────────────────
-    //  Utilities
-    // ─────────────────────────────────────────────────────────────
+    // Funções auxiliares
 
     function setText(id, val) {
         const el = document.getElementById(id);

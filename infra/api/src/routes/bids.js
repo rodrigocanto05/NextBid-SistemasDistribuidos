@@ -8,8 +8,7 @@ const log = require('../lib/log');
 
 const router = express.Router();
 
-// Lance. Header opcional `Idempotency-Key` (ou body.request_id): repetir o mesmo pedido não
-// cria um segundo lance. O frontend atual não o envia; o React deve enviar.
+// lance (com Idempotency-Key, repetir o pedido não cria outro lance)
 post(router, '/place', requireAuth, async (req, res) => {
     const b = req.body || {};
     const productId = int(b.product_id);

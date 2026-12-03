@@ -1,23 +1,7 @@
 #!/usr/bin/env node
-// Benchmark do "leilão quente": muitos lances ao mesmo tempo no MESMO leilão (o cenário de
-// sniping dos últimos segundos). Todos esses lances disputam o mesmo lock (`select ... for update`
-// no produto), por isso o débito máximo depende de quanto tempo cada lance segura esse lock.
-//
-// Mede, com os mesmos parâmetros, antes e depois de uma alteração:
-//   * lances processados por segundo (aceites + recusados por valor) e aceites por segundo;
-//   * latência por pedido (p50 / p95 / p99);
-//   * quanto tempo depois do último lance os efeitos assíncronos ficam todos visíveis
-//     (mensagens "licitou" no chat e avisos aos favoritos);
-// e verifica as invariantes:
-//   * lances estritamente crescentes por ordem de bid_id;
-//   * dinheiro conservado (saldos + valor retido = depósitos);
-//   * cada lance aceite gerou exatamente UMA mensagem no chat e UM aviso por favorito
-//     (nenhum evento perdido nem duplicado).
-//
-// Uso:
-//   node api/scripts/bench-hot-auction.js <url> [licitadores] [lances] [em_paralelo] [favoritos]
-//   docker compose exec api1 node scripts/bench-hot-auction.js https://nginx 20 1500 40 50
-//   Acrescentar --json para uma linha JSON no fim (comparar resultados).
+// Teste de carga num só leilão: muitos lances ao mesmo tempo (como no fim de um leilão).
+// Mede lances por segundo e latência, e verifica que nenhum evento se perde ou duplica.
+// Uso: docker compose exec api1 node scripts/bench-hot-auction.js https://nginx 20 1500 40 50
 
 const { createClient, sleep } = require('./lib/client');
 
@@ -46,7 +30,7 @@ async function inBatches(n, size, fn) {
 (async () => {
     console.log(`Leilão quente: ${BIDDERS} licitadores, ${BIDS} lances, ${PARALLEL} em paralelo, ${WATCHERS} favoritos (${api.API})`);
 
-    // ── Preparação ──────────────────────────────────────────────────────
+    // preparação
     const seller = await api.newUser('bench-seller');
     const bidders = await inBatches(BIDDERS, 5, i => api.newUser(`bench-b${i}`, { deposit: DEPOSIT }));
     const pid = await api.newAuction(seller, { name: 'Leilão quente (benchmark)' });
@@ -58,7 +42,7 @@ async function inBatches(n, size, fn) {
 
     let amount = 1;
     const bid = async u => {
-        const value = ++amount; // crescente por ordem de ENVIO; a ordem de chegada ao lock decide
+        const value = ++amount; // valores a subir
         const t0 = performance.now();
         const r = await api.call('POST', '/bids/place.php', { token: u.token, body: { product_id: pid, amount: value } });
         return { ...r, ms: performance.now() - t0 };
@@ -68,7 +52,7 @@ async function inBatches(n, size, fn) {
     for (let i = 0; i < WARMUP; i++) await bid(bidders[i % BIDDERS]);
     console.log(`  preparação concluída (leilão #${pid}); a disparar lances`);
 
-    // ── Medição ─────────────────────────────────────────────────────────
+    // medição
     const results = new Array(BIDS);
     let next = 0;
     const t0 = performance.now();
@@ -111,7 +95,7 @@ async function inBatches(n, size, fn) {
     console.log(`  latência: p50 ${summary.p50_ms} ms, p95 ${summary.p95_ms} ms, p99 ${summary.p99_ms} ms (aceites: p50 ${summary.accepted_p50_ms} ms, p95 ${summary.accepted_p95_ms} ms)`);
     if (errors.length) console.log(`  exemplo de erro: ${JSON.stringify(errors[0])}`);
 
-    // ── Efeitos assíncronos: quando ficam todos visíveis? ─────────────────
+    // quando é que os efeitos do worker ficam todos visíveis
     const totalAccepted = accepted.length + WARMUP; // o aquecimento também gerou lances aceites
     const hist = (await api.call('GET', `/bids/get_by_auction.php?product_id=${pid}&limit=500`)).bids || [];
     const bidCount = (await api.call('GET', `/auctions/get_by_id.php?product_id=${pid}`)).data.bid_count;
@@ -123,8 +107,7 @@ async function inBatches(n, size, fn) {
     const chatBids = (await api.allChat(pid)).filter(isBidMsg).length;
     summary.events_visible_after_ms = Date.now() - tEnd;
 
-    // Avisos aos favoritos: cada lance aceite gera um por favorito (nenhum favorito licita).
-    // O endpoint devolve no máximo 500 notificações; acima disso só se verifica que há 500.
+    // avisos aos favoritos: um por lance aceite
     let notifOk = true;
     if (WATCHERS > 0) {
         const expected = Math.min(bidCount, 500);
@@ -147,7 +130,7 @@ async function inBatches(n, size, fn) {
         summary.events_visible_after_ms = Date.now() - tEnd;
     }
 
-    // ── Invariantes ──────────────────────────────────────────────────────
+    // verificações
     let ok = true;
     const byId = [...hist].sort((x, y) => x.bid_id - y.bid_id);
     for (let i = 1; i < byId.length; i++) {

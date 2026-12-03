@@ -1,6 +1,4 @@
-// Two modes driven by ?user_id query param:
-//   own profile (default): full edit/wallet/logout panel
-//   viewing another user (?user_id=N): read-only, stats-only view
+// Perfil: o próprio (pode editar) ou de outro utilizador (?user_id=N, só leitura)
 (function () {
     let viewMode = 'own'; // 'own' | 'view'
     let viewedId = 0;
@@ -38,10 +36,7 @@
         }
     }
 
-    // ─────────────────────────────────────────────────────────────
-    //  View-mode chrome (hide everything that doesn't belong to a
-    //  stranger looking at someone else's public profile)
-    // ─────────────────────────────────────────────────────────────
+    // Perfil de outra pessoa: esconde o que não é público
 
     function applyViewModeChrome() {
         document.title = 'NextBid — Perfil';
@@ -54,8 +49,7 @@
         const photoLabel = document.querySelector('label[for="pf-avatar-file"]');
         if (photoLabel) photoLabel.style.display = 'none';
 
-        // Wallet + tabs + settings panel + bids list + FAB — none of that
-        // is visible for other users. Only the hero + stats grid remain.
+        // só ficam o topo e as estatísticas
         hideSelector('.pf-wallet');
         hideSelector('.pf-tabs');
         hideSelector('#pf-panel-bids');
@@ -87,9 +81,7 @@
         document.querySelectorAll(sel).forEach(el => { el.style.display = 'none'; });
     }
 
-    // ─────────────────────────────────────────────────────────────
-    //  Profile data
-    // ─────────────────────────────────────────────────────────────
+    // Dados do perfil
 
     async function loadProfile(userId) {
         try {
@@ -214,9 +206,7 @@
         if (fill) fill.style.width = Math.min(100, progress).toFixed(1) + '%';
     }
 
-    // ─────────────────────────────────────────────────────────────
-    //  Avatar
-    // ─────────────────────────────────────────────────────────────
+    // Foto
 
     function renderAvatar(photoPath) {
         const img = document.getElementById('pf-avatar-img');
@@ -235,8 +225,7 @@
             return;
         }
 
-        // No photo for this user. When we're viewing *another* user we MUST
-        // show the placeholder — never the logged-in user's avatar.
+        // sem foto: placeholder (nunca a foto de quem está ligado)
         if (viewMode === 'view') {
             img.src = placeholder;
             return;
@@ -271,8 +260,7 @@
                 if (res.status === 'success') {
                     setMsg(msgEl, 'Foto atualizada!', 'var(--success)');
                     const stored = NB.getCurrentUser();
-                    // The API returns the saved path under `photo` (older code
-                    // expected `photo_url`, which silently dropped the update).
+                    // a API devolve o caminho em "photo"
                     const newPath = res.photo || res.photo_url;
                     if (stored && newPath) {
                         stored.avatar = `${NB.BASE_URL}/${String(newPath).replace(/^\/+/, '')}`;
@@ -312,9 +300,7 @@
         });
     }
 
-    // ─────────────────────────────────────────────────────────────
-    //  Bids
-    // ─────────────────────────────────────────────────────────────
+    // Licitações
 
     async function loadBids() {
         const loadingEl = document.getElementById('pf-bids-loading');
@@ -369,9 +355,7 @@
         }
     }
 
-    // ─────────────────────────────────────────────────────────────
-    //  Update form
-    // ─────────────────────────────────────────────────────────────
+    // Editar perfil
 
     function prefillForm(p) {
         setVal('pf-edit-name',     p.usr_name     || '');
@@ -385,7 +369,7 @@
         const msgEl = document.getElementById('pf-update-msg');
         if (!form) return;
 
-        // O campo "Password atual" só aparece quando se escreve uma password nova
+        // "Password atual" só aparece quando se escreve uma password nova
         const newPwd = document.getElementById('pf-edit-password');
         const currentGroup = document.getElementById('pf-current-password-group');
         newPwd?.addEventListener('input', () => {
@@ -425,7 +409,7 @@
                     setVal('pf-edit-password', '');
                     setVal('pf-current-password', '');
                     if (currentGroup) currentGroup.hidden = true;
-                    // Com a password nova as sessões antigas terminam; esta recebe um token novo
+                    // password nova: guarda o token novo
                     if (res.token) localStorage.setItem('token', res.token);
                     const stored = NB.getCurrentUser();
                     if (stored) {
@@ -443,10 +427,7 @@
         });
     }
 
-    // ─────────────────────────────────────────────────────────────
-    //  Autenticação de dois fatores (2FA)
-    //    desligada -> [Ativar 2FA] -> QR + código -> ativa -> [password + código] -> desligada
-    // ─────────────────────────────────────────────────────────────
+    // Autenticação de dois fatores (2FA)
 
     function render2FA(enabled, keepMsg) {
         const state = document.getElementById('pf-2fa-state');
@@ -524,9 +505,7 @@
         if (el) el.hidden = !visible;
     }
 
-    // ─────────────────────────────────────────────────────────────
-    //  Tabs
-    // ─────────────────────────────────────────────────────────────
+    // Separadores
 
     function initTabs() {
         const tabs = document.querySelectorAll('.pf-tab');
@@ -555,9 +534,7 @@
         });
     }
 
-    // ─────────────────────────────────────────────────────────────
-    //  Wallet + logout
-    // ─────────────────────────────────────────────────────────────
+    // Carteira e logout
 
     function initWallet() {
         document.getElementById('pf-add-funds')?.addEventListener('click', () => {
@@ -571,9 +548,7 @@
         });
     }
 
-    // ─────────────────────────────────────────────────────────────
-    //  Utilities
-    // ─────────────────────────────────────────────────────────────
+    // Funções auxiliares
 
     function setText(id, val) {
         const el = document.getElementById(id);

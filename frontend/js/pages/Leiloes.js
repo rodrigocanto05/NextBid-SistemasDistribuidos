@@ -15,8 +15,7 @@
         maybeAutoOpenNovo();
     });
 
-    // Auto-open "Criar Leilão" modal when arriving from the homepage discover tile.
-    // Triple-redundant detection: sessionStorage flag, ?action=novo query, or #novo hash.
+    // abre o "Criar Leilão" se vier da página inicial
     function maybeAutoOpenNovo() {
         let shouldOpen = false;
         try {

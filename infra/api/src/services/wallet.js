@@ -1,4 +1,4 @@
-// Carteira (saldo em euros (saldo e carregamentos). Débitos e reembolsos dos lances estão em services/bids.js.
+// Carteira (saldo e carregamentos).
 
 const db = require('../db/pool');
 

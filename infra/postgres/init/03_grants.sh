@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Permissões do utilizador da aplicação: só leitura/escrita de dados, sem DDL nem superutilizador.
+# permissões do utilizador da aplicação (só dados, sem DDL)
 set -e
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-SQL

@@ -1,20 +1,4 @@
--- NextBid: esquema PostgreSQL
--- Convertido de database/tabels.sql (MySQL) do repositório NextBid-SistemasDistribuidos.
---
--- Diferenças em relação ao MySQL (ver MIGRACAO.md, secção 5 do guia):
---   * auto_increment              -> generated always as identity
---   * enum(...)                   -> text + check
---   * datetime                    -> timestamptz (fuso: Europe/Lisbon, definido na ligação)
---   * decimal(10,2)               -> numeric(10,2)
---   * índices inline              -> create index à parte
---   * userss                      -> users
---   * auth_tokens                 -> removida (JWT). logout_all usa users.usr_token_version
---   * email único sem distinguir maiúsculas (no MySQL vinha da collation; aqui é um índice em lower())
---   * saldo nunca negativo        -> check (usr_balance >= 0), última barreira contra erros de escrow
---   * bid.bid_request_id          -> deteção de pedidos duplicados (lance repetido pelo cliente)
---   * moeda: euros (sem casas decimais na prática; numeric mantém o contrato da API)
---   * leilões de produtos e de serviços (prd_type / cat_type)
--- A Caça ao Tesouro (gamification, gamification_claim) já tinha sido removida neste repositório.
+-- Esquema da base de dados do NextBid (convertido do MySQL da 1.ª versão).
 
 create table users (
     usr_id            integer generated always as identity primary key,

@@ -1,5 +1,4 @@
-// Utilitários HTTP partilhados pelas rotas.
-// O contrato de resposta é o mesmo do PHP: { status: 'success' | 'error', message?, ... }
+// Funções de apoio às rotas. Respostas no formato { status, message }.
 
 class HttpError extends Error {
     constructor(status, message, extra = {}) {
@@ -9,8 +8,7 @@ class HttpError extends Error {
     }
 }
 
-// Erro de negócio que o PHP devolvia com HTTP 200 e status 'error'.
-// Mantemos o mesmo comportamento para o frontend atual não mudar.
+// erro de negócio: HTTP 200 com status "error" (como o PHP fazia)
 function fail(message, extra = {}) {
     return new HttpError(200, message, extra);
 }
@@ -43,7 +41,7 @@ const num = (v, def = 0) => {
 
 const str = v => (v === undefined || v === null ? '' : String(v));
 
-// Moeda da plataforma: euros (valores inteiros). 1200 -> "1200 €"
+// valores em euros
 const fmtCr = n => `${Math.round(Number(n) || 0)} €`;
 
 module.exports = { HttpError, fail, asyncH, errorHandler, int, num, str, fmtCr };

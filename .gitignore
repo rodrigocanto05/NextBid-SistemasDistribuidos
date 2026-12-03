@@ -1,5 +1,4 @@
-# ── Segredos ────────────────────────────────────────────────────────────────
-# Só o modelo vai para o Git. Criar o .env local: cp .env.example .env
+# segredos (criar o .env com: cp .env.example .env)
 .env
 .env.*
 !.env.example
@@ -8,7 +7,7 @@
 # Certificado HTTPS local, gerado no arranque (cada pessoa tem o seu)
 infra/nginx/certs/
 
-# ── Node ────────────────────────────────────────────────────────────────────
+# Node
 node_modules/
 npm-debug.log*
 yarn-debug.log*
@@ -16,7 +15,7 @@ yarn-error.log*
 .npm/
 coverage/
 
-# ── Logs, temporários, saídas de testes ─────────────────────────────────────
+# logs e temporários
 *.log
 logs/
 tmp/
@@ -25,7 +24,7 @@ tmp/
 *.bak
 
 
-# ── Sistema operativo ───────────────────────────────────────────────────────
+# sistema operativo
 .DS_Store
 ._*
 Thumbs.db
@@ -33,7 +32,7 @@ ehthumbs.db
 Desktop.ini
 $RECYCLE.BIN/
 
-# ── Editores / IDEs ─────────────────────────────────────────────────────────
+# editores
 .idea/
 *.iml
 .vscode/*
@@ -42,12 +41,12 @@ $RECYCLE.BIN/
 *.swp
 *~
 
-# ── Python (ferramentas em infra/postgres/tools) ────────────────────────────
+# Python
 __pycache__/
 *.py[cod]
 .venv/
 
-# ── Docker: overrides locais de cada pessoa ─────────────────────────────────
+# overrides locais do Docker
 compose.override.yaml
 docker-compose.override.yml
 

@@ -1,11 +1,5 @@
 #!/usr/bin/env bash
-# Corre só no primeiro arranque do nó de bootstrap (pg-primary), antes do esquema.
-#
-# 1. Utilizador de replicação + linha no pg_hba.conf. O pg_hba.conf fica dentro de PGDATA,
-#    por isso as réplicas herdam-no no pg_basebackup: qualquer nó que venha a ser promovido
-#    já aceita réplicas.
-# 2. Utilizador da aplicação, sem privilégios de superutilizador (a API não precisa deles).
-#    As permissões nas tabelas são dadas no 03_grants.sh, depois de o esquema existir.
+# Só no primeiro arranque: cria o utilizador de replicação e o da aplicação.
 set -e
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-SQL

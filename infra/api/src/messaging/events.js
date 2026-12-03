@@ -1,9 +1,4 @@
-// Contrato dos eventos de domínio: o que vai para a tabela outbox e depois para o RabbitMQ.
-//
-// Um evento descreve algo que JÁ aconteceu e ficou gravado (o lance foi aceite, o leilão fechou).
-// Quem o consome (o worker de notificações, mais tarde o serviço de IA) decide o que fazer com ele;
-// quem o produz não sabe quem o consome. Mudar um payload é mudar um contrato: acrescentar campos
-// é seguro, remover ou mudar o significado obriga a subir a versão (V).
+// Eventos que vão para o outbox e depois para o RabbitMQ.
 
 const V = 1;
 
@@ -12,38 +7,17 @@ const EventType = Object.freeze({
     AUCTION_CLOSED: 'auction.closed',
 });
 
-/**
- * Lance aceite (services/bids.js, dentro da transação do lance).
- * @param {object} d
- * @param {number} d.product_id
- * @param {string} d.product_name
- * @param {number} d.bid_id
- * @param {number} d.amount
- * @param {number} d.bidder_id
- * @param {string} d.bidder_name
- * @param {number|null} d.previous_bidder_id  quem tinha o lance mais alto antes (ou null)
- */
+// lance aceite: product_id, product_name, bid_id, amount, bidder_id, bidder_name, previous_bidder_id
 function bidPlaced(d) {
     return { type: EventType.BID_PLACED, aggregateId: d.product_id, data: d };
 }
 
-/**
- * Leilão fechado (services/auctions.js, dentro da transação do fecho).
- * @param {object} d
- * @param {number} d.product_id
- * @param {string} d.product_name
- * @param {number} d.seller_id
- * @param {'sold'|'expired'} d.status
- * @param {number|null} d.winner_id
- * @param {string|null} d.winner_name
- * @param {number|null} d.amount
- */
+// leilão fechado: product_id, product_name, seller_id, status, winner_id, winner_name, amount
 function auctionClosed(d) {
     return { type: EventType.AUCTION_CLOSED, aggregateId: d.product_id, data: d };
 }
 
-// Mensagem que segue no RabbitMQ. `id` é o evt_id do outbox: é com ele que os consumidores
-// detetam repetições (a entrega é "pelo menos uma vez").
+// mensagem enviada para o RabbitMQ (id = evt_id do outbox, usado para ignorar repetidos)
 function envelope(row) {
     return {
         id: Number(row.evt_id),

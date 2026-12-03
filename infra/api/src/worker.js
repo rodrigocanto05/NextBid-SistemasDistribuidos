@@ -1,14 +1,5 @@
-// Processo worker (worker1, worker2): consome eventos do RabbitMQ e faz os efeitos secundários
-// (notificações, XP, mensagens de sistema no chat) fora do caminho crítico do lance.
-//
-//   RabbitMQ (fila notifications) -> messaging/consumer.js (ack, idempotência, DLQ)
-//                                 -> consumers/notifications.js (o que fazer com cada evento)
-//
-// Os dois workers competem pela mesma fila (competing consumers): cada mensagem vai para um só.
-// Se um morrer, as mensagens que tinha por confirmar voltam para a fila e o outro trata delas.
-// Mesma imagem Docker da API; no docker-compose muda só o comando (node src/worker.js).
-//
-// Expõe GET /api/health na mesma porta da API, para o HEALTHCHECK do Dockerfile servir aos dois.
+// Worker (worker1 e worker2): lê os eventos do RabbitMQ e trata das notificações,
+// XP e mensagens no chat. Os dois leem da mesma fila.
 
 const http = require('http');
 const config = require('./config');
@@ -31,7 +22,7 @@ const rabbit = new RabbitClient({
     url: config.rabbitmq.url,
     name: config.instanceId,
     topology: assertTopology,
-    setup: consumer.setup, // a cada (re)ligação: prefetch + subscrever a fila
+    setup: consumer.setup, // ao ligar ao RabbitMQ
 });
 
 const health = http.createServer((req, res) => {
@@ -62,7 +53,7 @@ rabbit.start();
 health.listen(config.port, () => log.info(`worker pronto (health na porta ${config.port})`));
 
 onShutdown(async () => {
-    await consumer.stop(); // deixa de receber e espera pelas mensagens a meio
+    await consumer.stop(); // acaba as mensagens a meio
     await rabbit.close();
     health.close();
     await redis.closeAll();

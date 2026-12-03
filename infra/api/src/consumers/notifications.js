@@ -1,14 +1,5 @@
-// Consumidor "notifications" (corre no worker): os efeitos secundários de um lance aceite e de um
-// leilão fechado, que antes eram feitos com o lock do leilão preso.
-//
-// Cada handler recebe o `c` da transação aberta por messaging/consumer.js, que já registou o
-// evento em processed_event: tudo o que se faz aqui conta uma única vez, mesmo que o RabbitMQ
-// entregue a mensagem duas vezes. O valor devolvido é usado depois do commit (afterCommit) para
-// avisar os browsers de que há mensagens novas no chat.
-//
-// Ordem dos passos: primeiro os INSERT (só pedem locks FOR KEY SHARE, que não chocam com os
-// FOR NO KEY UPDATE dos lances), e o UPDATE do XP no fim. Assim a linha do utilizador fica
-// bloqueada o mínimo de tempo e um lance desse utilizador quase nunca espera pelo worker.
+// O que o worker faz com cada evento: avisos, XP e mensagens no chat.
+// Corre dentro da transação do consumer.js, por isso cada evento só conta uma vez.
 
 const { fmtCr } = require('../lib/http');
 const { notify, chatSystem, giveRandomXp } = require('../services/common');
@@ -17,7 +8,7 @@ const { QUEUES } = require('../messaging/topology');
 const realtime = require('../realtime/emitter');
 const log = require('../lib/log');
 
-/** @param {import('pg').PoolClient} c @param {object} d payload de events.bidPlaced */
+// lance aceite
 async function onBidPlaced(c, d) {
     const outbid = d.previous_bidder_id && d.previous_bidder_id !== d.bidder_id ? d.previous_bidder_id : null;
     if (outbid) {
@@ -29,8 +20,7 @@ async function onBidPlaced(c, d) {
         );
     }
 
-    // Todos os favoritos num só INSERT (antes: um INSERT por favorito, com o leilão bloqueado).
-    // Quem licitou e quem foi coberto já têm o seu próprio aviso.
+    // aviso para quem tem o leilão nos favoritos (um só INSERT)
     await c.query(
         `insert into notifications (not_usr_id, not_message, not_type)
          select fav_usr_id, $2, 'favorite_bid' from product_favorite
@@ -44,7 +34,7 @@ async function onBidPlaced(c, d) {
     return { product_id: d.product_id, cht_id: chtId };
 }
 
-/** @param {import('pg').PoolClient} c @param {object} d payload de events.auctionClosed */
+// leilão fechado
 async function onAuctionClosed(c, d) {
     let text = '🏁 Leilão terminado sem licitações.';
     if (d.status === 'sold') {
@@ -57,7 +47,7 @@ async function onAuctionClosed(c, d) {
     return { product_id: d.product_id, cht_id: chtId };
 }
 
-// Depois do commit: a página do leilão vai buscar a mensagem nova ao chat logo, sem esperar pelo polling
+// depois do commit avisa a página do leilão que há mensagem nova no chat
 function afterCommit(result) {
     if (result && result.cht_id) realtime.toAuction(result.product_id, 'chat:new', result);
 }

@@ -1,14 +1,10 @@
-// Página "Arquitetura ao vivo" (/estado). Atualiza a cada 1,5 s:
-//   * GET /_inst/apiN/health -> estado de cada instância (o Nginx encaminha sem balancear)
-//   * GET /api/cluster       -> PostgreSQL, RabbitMQ (filas e ligações), outbox, Redis
-//   * Socket.IO (sala "dashboard") -> lances e fechos em tempo real
-// Mostra também os comandos dos cenários de falha, com o principal atual da BD.
+// Página /estado: estado de cada componente, atualizado a cada 1,5 s.
 (function () {
   const APIS = ['api1', 'api2'];
   const WORKERS = ['worker1', 'worker2'];
   const PG = ['pg-primary', 'pg-replica1', 'pg-replica2'];
   const POLL_MS = 1500;
-  const OUTBOX_ALERT = 50; // eventos à espera a partir dos quais se regista no feed
+  const OUTBOX_ALERT = 50; // alerta no feed a partir de 50
 
   const prev = { api: {}, pg: {}, redis: null, leader: null, rabbit: null, conns: null, outboxHigh: false };
   const misses = {}, lastHealth = {};
@@ -17,15 +13,14 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const st = (ok, txt) => `<span class="${ok === true ? 'up' : ok === false ? 'down' : 'warn'}">${txt}</span>`;
 
-  // Cookie de afinidade (o mesmo que o site cria em Helpers.js): sem ele, cada pedido desta
-  // página iria para um servidor ao acaso.
+  // mesmo cookie de afinidade do site
   if (!/(?:^|; )nb_sticky=/.test(document.cookie)) {
     const id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
     document.cookie = `nb_sticky=${id}; path=/; max-age=31536000; SameSite=Lax`;
   }
   const NOMES = { api1: 'Servidor 1', api2: 'Servidor 2' };
   let browserSrv; // undefined = ainda não verificado
-  let homeSrv;    // primeiro servidor deste browser: é o que a demonstração mata e volta a ligar
+  let homeSrv;    // servidor inicial deste browser
 
   async function checkBrowserSrv() {
     let inst = null;
@@ -66,15 +61,14 @@
     return s < 3600 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min`;
   }
 
-  // ── Os dois Nginx (portas de entrada) ───────────────────────────────
+  // os dois Nginx
   const NGINX = [{ name: 'nginx', port: 8080 }, { name: 'nginx2', port: 8081 }];
   const prevNginx = {};
   async function checkNginx() {
     const host = location.hostname;
     const here = Number(location.port || (location.protocol === 'https:' ? 443 : 80));
     if (!NGINX.some(n => n.port === here)) {
-      // Endereço público (Cloudflare Tunnel): as portas 8080/8081 não existem por fora,
-      // por isso só se verifica o Nginx por onde esta página entrou.
+      // pelo link do Cloudflare só dá para ver o Nginx atual
       const ok = await fetch('/nginx-health', { cache: 'no-store' }).then(r => r.ok).catch(() => false);
       $('#nginx-nodes').innerHTML = `<tr><td>nginx <span class="muted">(entrada pública)</span></td>` +
         `<td><a href="/">${esc(host)}</a></td><td>${st(ok, ok ? 'UP' : 'DOWN')}</td></tr>`;
@@ -95,7 +89,7 @@
     });
   }
 
-  // ── Renderização ─────────────────────────────────────────────────────
+  // desenhar
   function renderNginx(nginxUp) {
     const count = n => dist.filter(d => d === n).length;
     $('#nginx').innerHTML = `<tr><td>${st(nginxUp, nginxUp ? 'UP' : 'DOWN')}</td>${APIS.map(n => `<td>${count(n)}</td>`).join('')}<td>${dist.length}</td></tr>`;
@@ -196,7 +190,7 @@
     renderCommands(cluster);
   }
 
-  // ── Mudanças de estado -> feed de eventos ──────────────────────────────
+  // mudanças de estado para o feed
   function diff(health, cluster) {
     for (const n of APIS) {
       const up = !!health[n];
@@ -235,7 +229,7 @@
     prev.outboxHigh = pending > OUTBOX_ALERT || (prev.outboxHigh && pending > 0);
   }
 
-  // ── Recolha ────────────────────────────────────────────────────────────
+  // pedidos
   async function getJson(url) {
     const r = await fetch(url, { cache: 'no-store' });
     let j = null;
@@ -271,7 +265,7 @@
     event(`30 pedidos: ${APIS.map(a => `${a}=${r.filter(x => x === a).length}`).join(' ')}`);
   });
 
-  // ── Tempo real ─────────────────────────────────────────────────────────
+  // tempo real
   if (typeof io === 'function') {
     const s = io({ transports: ['websocket'] });
     s.on('connect', () => s.emit('dashboard:join'));

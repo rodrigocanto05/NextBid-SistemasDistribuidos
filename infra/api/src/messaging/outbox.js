@@ -1,18 +1,6 @@
-// Transactional outbox: garante que "lance gravado" e "evento publicado" nunca divergem.
-//
-// Problema que resolve (dual write): gravar na BD e publicar no RabbitMQ são duas operações em
-// dois sistemas. Se a API publicar e depois a transação fizer rollback, o worker avisa de um lance
-// que não existe; se fizer commit e morrer antes de publicar, o aviso perde-se.
-//
-//   1. enqueue(c, evento)  -> INSERT na tabela outbox DENTRO da transação do negócio (o mesmo `c`).
-//                             Commit = lance e evento gravados; rollback = nenhum dos dois.
-//   2. publishPending(...) -> o relay (jobs/outbox-relay.js, só na instância líder) lê os eventos por
-//                             publicar por ordem, publica-os, espera pelas confirmações do broker e
-//                             só então os marca como publicados.
-//
-// Se a API morrer entre publicar e marcar, o evento sai outra vez: a entrega é "pelo menos uma vez"
-// e os consumidores eliminam repetidos pelo id (tabela processed_event, messaging/consumer.js).
-// Se o RabbitMQ estiver em baixo, os eventos esperam aqui; nada se perde e os lances continuam.
+// Transactional outbox: o evento é gravado na mesma transação do lance.
+// Depois o relay da API líder publica-o no RabbitMQ e marca-o como publicado.
+// Assim não há lances sem evento nem eventos sem lance.
 
 const db = require('../db/pool');
 const { EXCHANGE } = require('./topology');
@@ -32,7 +20,7 @@ function toMessage(row) {
         routingKey: env.type,
         content: Buffer.from(JSON.stringify(env)),
         options: {
-            persistent: true, // gravada em disco pelo broker (as quorum queues gravam sempre)
+            persistent: true, // mensagem guardada em disco
             contentType: 'application/json',
             messageId: String(env.id),
             type: env.type,
@@ -42,8 +30,7 @@ function toMessage(row) {
     };
 }
 
-// Devolve quantos eventos publicou. `for update skip locked`: se por um instante houver duas
-// instâncias a fazer de relay (troca de líder), cada evento só é apanhado por uma delas.
+// "skip locked" para dois relays nunca apanharem o mesmo evento
 async function publishPending(publisher, batchSize) {
     return db.tx(async c => {
         const { rows } = await c.query(
@@ -62,7 +49,7 @@ async function publishPending(publisher, batchSize) {
     });
 }
 
-// Para a página /estado: eventos à espera de publicação e idade do mais antigo.
+// para a página /estado
 async function stats() {
     const { rows } = await db.read(
         `select count(*)::int as pending,

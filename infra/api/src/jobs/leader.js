@@ -1,24 +1,15 @@
-// Eleição de líder entre as 2 APIs (slides de Sis-Dis, cap. 5).
-//
-// Há trabalho que deve correr numa só instância: fechar leilões, publicar o outbox, limpezas.
-// A liderança é um advisory lock do PostgreSQL guardado numa ligação dedicada:
-//   * a instância que obtém pg_try_advisory_lock(LOCK_ID) é a líder enquanto a ligação viver;
-//   * se a líder morrer (docker stop/kill), a ligação fecha, o PostgreSQL liberta o lock e outra
-//     instância obtém-no na verificação seguinte (LEADER_CHECK_MS, 1 s);
-//   * depois de um failover da BD, o lock antigo desaparece com o nó antigo e a eleição repete-se
-//     no novo principal.
-// Por um instante pode haver duas líderes (ex.: partição de rede). Os jobs aguentam isso:
-// o fecho e o relay usam `skip locked`, e os consumidores eliminam eventos repetidos.
+// Eleição de líder entre as 2 APIs com um advisory lock do PostgreSQL.
+// Quem tem o lock é a líder. Se cair, a ligação fecha e a outra API fica com o lock.
 
 const { Client } = require('pg');
 const db = require('../db/pool');
 const config = require('../config');
 const log = require('../lib/log');
 
-const LOCK_ID = 4242; // identificador arbitrário, igual em todas as instâncias
+const LOCK_ID = 4242; // igual nas 2 APIs
 
 let client = null; // ligação que segura o lock
-let lockedOn = null; // "host:porta" do principal onde o lock foi obtido
+let lockedOn = null; // nó onde está o lock
 let timer = null;
 let checking = false;
 

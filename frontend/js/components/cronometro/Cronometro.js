@@ -1,4 +1,4 @@
-// On `.la-countdown` element renders segmented tiles; everywhere else falls back to compact text.
+// Contagem decrescente: em blocos na página do leilão, em texto nos cartões.
 window.NB = window.NB || {};
 
 const DAYS_PER_YEAR = 365;
@@ -32,7 +32,7 @@ NB.iniciarCronometro = function (endsAt, element) {
         : _startCompact(endTime, element);
 };
 
-// ─── Compact text mode (auction cards) ───────────────────────────
+// modo texto (cartões)
 function _startCompact(endTime, element) {
     function tick() {
         const diff = endTime - Date.now();
@@ -46,7 +46,7 @@ function _startCompact(endTime, element) {
     tick();
 }
 
-// ─── Segmented mode (auction detail panel) ───────────────────────
+// modo em blocos (página do leilão)
 function _startSegmented(endTime, element) {
     element.classList.add('la-countdown--segments');
     element.innerHTML = `

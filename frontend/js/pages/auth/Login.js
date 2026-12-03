@@ -1,7 +1,4 @@
-// Login em um ou dois passos:
-//   1. email + password. Sem 2FA a API devolve logo a sessão.
-//   2. Com 2FA a API responde status '2fa_required' e um "desafio" (válido 5 minutos);
-//      o formulário passa a pedir o código de 6 dígitos da app de autenticação.
+// Login. Com 2FA ativa pede depois o código de 6 dígitos.
 let desafio2FA = null;
 
 document.getElementById('LoginPage').addEventListener('submit', async function (e) {

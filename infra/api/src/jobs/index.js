@@ -1,6 +1,4 @@
-// Jobs da instância líder. Cada job corre no seu próprio ritmo, nunca em paralelo consigo
-// próprio, e só na instância que tem a liderança (jobs/leader.js). Um erro num job é registado
-// (no máximo uma vez por minuto) e o job volta a correr na volta seguinte.
+// Tarefas que só correm na API líder.
 
 const config = require('../config');
 const log = require('../lib/log');
@@ -12,7 +10,7 @@ const maintenance = require('./maintenance');
 const timers = new Map();
 let stopped = false;
 
-// fn pode devolver true ("ainda há trabalho") para voltar a correr logo, sem esperar pelo intervalo
+// se fn devolver true volta a correr logo
 function every(name, intervalMs, fn) {
     let lastError = 0;
     const schedule = ms => {

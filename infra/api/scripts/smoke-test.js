@@ -121,8 +121,7 @@ const notifTypes = async token => {
     ok((await call('GET', '/auctions/my_won.php', { token: B })).status === 'success', 'my_won');
 
     console.log('eventos assíncronos (outbox -> RabbitMQ -> worker)');
-    // C cobre B. B tem o leilão nos favoritos, mas como foi coberto recebe só o aviso "cobriram a
-    // tua oferta" (não o aviso de favorito). O vendedor A não recebe nada.
+    // C cobre B: B só recebe o aviso de que foi coberto
     const c1 = await call('POST', '/bids/place.php', { token: C, body: { product_id: pid, amount: 30 } });
     ok(c1.status === 'success', 'lance C 30 €');
     const outbid = await api.eventually(async () => (await notifTypes(B)).includes('bid_outbid'));

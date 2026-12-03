@@ -1,23 +1,13 @@
-// Consumo de uma fila com as garantias de que o resto do sistema depende:
-//
-//   * ack manual, só depois do COMMIT do handler: se o worker morrer a meio, o RabbitMQ volta a
-//     entregar a mensagem a outro worker. Nada se perde.
-//   * idempotência: o handler corre numa transação que começa por registar (consumidor, evt_id) em
-//     processed_event. Uma entrega repetida encontra o registo e não faz nada. Entrega "pelo menos
-//     uma vez" + efeito idempotente = efeito "exatamente uma vez".
-//   * falhas transitórias (BD em baixo, failover em curso): tenta de novo dentro do worker, com
-//     espera crescente, sem devolver a mensagem ao broker. Não gasta o limite de entregas nem manda
-//     para a DLQ uma mensagem válida só porque a BD estava a mudar de principal.
-//   * falha definitiva (mensagem inválida, erro de programação): nack sem requeue -> DLQ, para análise.
-//
-// A ordem entre mensagens não é garantida (2 workers x prefetch em paralelo). Os efeitos atuais
-// (notificações, XP, chat) não dependem dela.
+// Consumo de uma fila do RabbitMQ:
+// - ack só depois do commit (se o worker morrer, a mensagem volta à fila)
+// - cada evento fica em processed_event, por isso uma repetição é ignorada
+// - erros temporários da BD: tenta outra vez; mensagem inválida vai para a DLQ
 
 const db = require('../db/pool');
 const log = require('../lib/log');
 const { isEnvelope } = require('./events');
 
-const TRANSIENT_CODES = new Set(['40P01', '40001', '53300', '57014']); // deadlock, serialização, ligações a mais, cancelado
+const TRANSIENT_CODES = new Set(['40P01', '40001', '53300', '57014']); // erros temporários
 const isTransient = err => !!err && (err.status === 503 || db.isConnectionError(err) || TRANSIENT_CODES.has(err.code));
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -25,18 +15,11 @@ const safely = fn => {
     try {
         fn();
     } catch {
-        /* canal já fechado: a mensagem volta a ser entregue e a idempotência trata do resto */
+        /* canal já fechado, a mensagem volta a ser entregue */
     }
 };
 
-/**
- * @param {object} opts
- * @param {string} opts.name         nome do consumidor (chave em processed_event)
- * @param {string} opts.queue        fila a consumir
- * @param {number} opts.prefetch     mensagens em processamento ao mesmo tempo
- * @param {Record<string, (c: import('pg').PoolClient, data: object, env: object) => Promise<any>>} opts.handlers
- * @param {(result: any, env: object) => void} [opts.afterCommit]  ex.: avisar os browsers (Socket.IO)
- */
+// opts: name, queue, prefetch, handlers por tipo de evento, afterCommit (opcional)
 function createConsumer({ name, queue, prefetch, handlers, afterCommit }) {
     const stats = { processed: 0, duplicates: 0, dead_lettered: 0, retries: 0, in_flight: 0, last_event_id: null, last_at: null };
     const inFlight = new Set();
@@ -125,8 +108,7 @@ function createConsumer({ name, queue, prefetch, handlers, afterCommit }) {
             queue,
             msg => {
                 if (msg === null) {
-                    // O broker cancelou a subscrição (ex.: fila apagada). Fechar o canal força a
-                    // religação, que volta a declarar a fila e a subscrever.
+                    // o broker cancelou a subscrição: fecha o canal para voltar a ligar
                     log.warn(`${name}: subscrição de ${queue} cancelada pelo broker`);
                     ch.close().catch(() => {});
                     return;
@@ -139,7 +121,7 @@ function createConsumer({ name, queue, prefetch, handlers, afterCommit }) {
         log.info(`${name}: a consumir a fila ${queue} (prefetch ${prefetch})`);
     }
 
-    // Deixa de receber mensagens novas e espera pelas que estão a meio (docker stop)
+    // para de receber e espera pelas mensagens a meio
     async function stop() {
         stopping = true;
         if (current) await current.ch.cancel(current.tag).catch(() => {});

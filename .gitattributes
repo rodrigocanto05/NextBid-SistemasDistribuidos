@@ -1,5 +1,4 @@
-# Fins de linha: LF no repositório e no disco, em todos os sistemas.
-# Os scripts correm dentro de contentores Linux: um CRLF parte o shebang.
+# fins de linha sempre LF (um CRLF parte os scripts nos contentores)
 * text=auto eol=lf
 *.sh  text eol=lf
 *.sql text eol=lf

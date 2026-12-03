@@ -363,7 +363,7 @@
     100% { box-shadow: 0 0 0 0 rgba(212, 175, 55, 0); }
 }
 
-/* ─── Segmented countdown ─────────────────────────── */
+/* contagem decrescente em blocos */
 .la-countdown {
     font-variant-numeric: tabular-nums;
 }
@@ -493,7 +493,7 @@
 
 .la-countdown__sep.is-hidden { display: none; }
 
-/* Urgent (< 1h) — seconds tile shifts to danger, whole row gets a red wash */
+/* menos de 1 h: a vermelho */
 .la-countdown--urgent .la-countdown__unit {
     border-color: rgba(231, 76, 60, 0.45);
     background:
@@ -1131,7 +1131,7 @@
         padding: 18px;
     }
 }
-/* Rate modal — star picker + textarea */
+/* janela de avaliação (estrelas + texto) */
 .la-rate-prompt {
     color: var(--text-muted);
     font-size: 0.92rem;

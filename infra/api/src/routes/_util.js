@@ -1,4 +1,4 @@
-// Registo de rotas com o mesmo comportamento do PHP para métodos errados (405).
+// Registo das rotas (método errado dá 405, como no PHP).
 const { asyncH } = require('../lib/http');
 
 function post(router, path, ...handlers) {

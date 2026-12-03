@@ -1,15 +1,5 @@
-// Códigos TOTP (RFC 6238), os de 6 dígitos que mudam a cada 30 s nas apps de autenticação
-// (Google Authenticator, Microsoft Authenticator, Authy, ...). Sem dependências: só o crypto do Node.
-//
-// Como funciona:
-//   1. A API gera um segredo aleatório e mostra-o ao utilizador num código QR (otpauth://...).
-//   2. A app guarda o segredo. A partir daí, API e app calculam o mesmo código, sem comunicarem:
-//        step   = floor(segundos desde 1970 / 30)
-//        código = HMAC-SHA1(segredo, step) -> 6 dígitos (RFC 4226, "dynamic truncation")
-//   3. No login, a API calcula o código esperado e compara com o que o utilizador escreveu.
-//
-// Aceita o step atual e o anterior/seguinte (±30 s) para tolerar relógios ligeiramente
-// desacertados e o tempo que a pessoa demora a escrever.
+// Códigos TOTP de 6 dígitos (RFC 6238), os das apps de autenticação.
+// código = HMAC-SHA1(segredo, segundos / 30). Aceita ±30 s de diferença.
 
 const crypto = require('crypto');
 
@@ -52,7 +42,7 @@ function base32Decode(str) {
     return Buffer.from(bytes);
 }
 
-// Segredo novo: 20 bytes aleatórios (160 bits, o tamanho recomendado para HMAC-SHA1)
+// segredo novo de 20 bytes
 function generateSecret() {
     return base32Encode(crypto.randomBytes(20));
 }
@@ -71,9 +61,7 @@ function codeAt(secret, step) {
     return String(bin % 10 ** DIGITS).padStart(DIGITS, '0');
 }
 
-// Devolve o step do código se for válido e ainda não tiver sido usado (step > lastStep);
-// caso contrário devolve null. A comparação demora sempre o mesmo tempo (timingSafeEqual),
-// para não revelar quantos dígitos estão certos.
+// devolve o step se o código for válido e ainda não tiver sido usado, senão null
 function verify(secret, code, lastStep = 0, nowMs = Date.now()) {
     const given = String(code || '').replace(/\s/g, '');
     if (!/^\d{6}$/.test(given)) return null;
@@ -88,7 +76,7 @@ function verify(secret, code, lastStep = 0, nowMs = Date.now()) {
     return matched;
 }
 
-// Endereço que o código QR contém; as apps leem-no e ficam configuradas
+// endereço que vai no código QR
 function otpauthUrl(secret, accountName, issuer = 'NextBid') {
     const label = encodeURIComponent(`${issuer}:${accountName}`);
     const params = new URLSearchParams({ secret, issuer, algorithm: 'SHA1', digits: String(DIGITS), period: String(STEP_SECONDS) });

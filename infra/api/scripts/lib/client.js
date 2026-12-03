@@ -1,8 +1,4 @@
-// Cliente HTTP mínimo da API do NextBid, partilhado pelos scripts de teste
-// (smoke-test.js, stress-bids.js, bench-hot-auction.js).
-//
-// Usa os caminhos antigos (/backend/api/...php), tal como o frontend atual, por isso também
-// prova que o Nginx e a API continuam a aceitá-los.
+// Cliente HTTP usado pelos scripts de teste.
 
 const PASSWORD = 'nextbid123';
 
@@ -14,7 +10,7 @@ const PNG_1X1 = Buffer.from(
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// "2026-11-03T14:05" na hora local, o formato do <input type="datetime-local"> do frontend
+// data no formato do input datetime-local
 function localDateTime(d) {
     const pad = n => String(n).padStart(2, '0');
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -24,14 +20,10 @@ function createClient(baseUrl) {
     const base = String(baseUrl || 'https://localhost:8080').replace(/\/$/, '');
     const API = `${base}/backend/api`;
 
-    // O site só responde em HTTPS, com um certificado autoassinado (gerado no arranque, ver o
-    // serviço "certs" do docker-compose). Estes scripts são ferramentas de teste locais, por isso
-    // aceitam esse certificado em vez de falharem com "self-signed certificate".
+    // certificado autoassinado: aceitar nos testes
     if (base.startsWith('https://')) process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0';
 
-    // Devolve sempre um objeto: { http, instance, ...json }. http = 0 se a rede falhou.
-    // Um 429 (limite de pedidos do Nginx em /api/auth) é repetido com espera: os scripts criam
-    // muitas contas seguidas e o limite existe para travar ataques de força bruta, não testes.
+    // devolve { http, instance, ...json }. Repete se o Nginx der 429
     async function call(method, path, { token, body, form, headers: extra = {} } = {}) {
         for (let attempt = 0; ; attempt++) {
             const headers = { ...extra };
@@ -58,7 +50,7 @@ function createClient(baseUrl) {
         }
     }
 
-    // Repete fn até não lançar (útil durante cenários de falha: uma instância pode cair a meio).
+    // repete até funcionar (útil nos testes de falha)
     async function retry(fn, tries = 5) {
         for (let i = 1; ; i++) {
             try {
@@ -70,8 +62,7 @@ function createClient(baseUrl) {
         }
     }
 
-    // Espera até check() devolver um valor "verdadeiro" (consistência eventual: o que é feito
-    // pelos workers a partir do RabbitMQ aparece uns milissegundos depois da resposta da API).
+    // espera até check() dar true (o worker demora uns ms)
     async function eventually(check, { timeoutMs = 10000, intervalMs = 100 } = {}) {
         const t0 = Date.now();
         let last;
@@ -83,7 +74,7 @@ function createClient(baseUrl) {
         }
     }
 
-    // Regista, faz login e (opcionalmente) carrega saldo. Devolve { id, token, email }.
+    // regista, faz login e carrega saldo
     async function newUser(tag, { deposit = 0 } = {}) {
         return retry(async () => {
             const email = `${tag}.${Date.now()}.${Math.random().toString(36).slice(2, 7)}@test.pt`;
@@ -124,8 +115,7 @@ function createClient(baseUrl) {
         });
     }
 
-    // Todas as mensagens do chat de um leilão. Pagina com after_id, como o frontend (o endpoint
-    // devolve no máximo 500 de cada vez), e elimina repetidas pelo id.
+    // todas as mensagens do chat de um leilão
     async function allChat(productId) {
         const byId = new Map();
         let after = 0;

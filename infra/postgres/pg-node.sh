@@ -1,27 +1,8 @@
 #!/usr/bin/env bash
-# Entrypoint dos 3 nós PostgreSQL (pg-primary, pg-replica1, pg-replica2).
-#
-# O papel de cada nó (principal ou réplica) não está fixo no docker-compose: é decidido no
-# arranque, perguntando aos outros nós quem é o principal (descoberta por nomes, slides cap. 10).
-#
-#   Volume vazio
-#     -> já existe um principal noutro nó?  pg_basebackup a partir dele e arranca como réplica.
-#     -> não existe e PG_BOOTSTRAP=true?     inicializa como principal (initdb + scripts de init).
-#     -> não existe e não é bootstrap?       espera até haver principal.
-#
-#   Volume com dados de principal (não há standby.signal)
-#     -> outro nó já é principal?            ESTE NÓ FOI SUBSTITUÍDO num failover enquanto esteve
-#                                            em baixo. Arrancar como principal criaria dois principais
-#                                            (split brain). Em vez disso apaga os dados antigos e
-#                                            volta a clonar como réplica. É a "reposição da
-#                                            redundância após recuperação" pedida no enunciado.
-#     -> não?                                arranca como principal.
-#
-#   Volume com dados de réplica (há standby.signal)
-#     -> aponta primary_conninfo para o principal atual (pode ter mudado enquanto esteve em baixo).
-#
-# Variáveis: NODE_NAME, PG_NODES (lista host[:porta] separada por vírgulas), PG_BOOTSTRAP,
-#            POSTGRES_USER/POSTGRES_PASSWORD, REPLICATION_USER/REPLICATION_PASSWORD.
+# Arranque de cada nó PostgreSQL. O papel (principal ou réplica) é decidido no arranque:
+# - volume vazio: copia o principal (pg_basebackup) e fica réplica; no bootstrap cria a BD
+# - era principal mas já existe outro: foi substituído num failover, apaga e volta como réplica
+# - era réplica: segue o principal atual
 set -Eeuo pipefail
 
 PGDATA="${PGDATA:-/var/lib/postgresql/data}"
@@ -42,7 +23,7 @@ as_postgres() {
     fi
 }
 
-# Escreve "<nó> <timeline>" do principal com a timeline mais alta (excluindo este nó), ou nada.
+# principal com a timeline mais alta (sem contar este nó)
 find_primary() {
     local best="" best_tli=-1 node out rec tli
     for node in ${PG_NODES//,/ }; do
@@ -64,7 +45,7 @@ find_primary() {
     return 0
 }
 
-# Escreve os nós (excluindo este) que respondem, seja como principal ou réplica.
+# nós vivos (sem contar este)
 alive_nodes() {
     local node
     for node in ${PG_NODES//,/ }; do
@@ -137,8 +118,7 @@ else
                 log "nenhum principal encontrado: a inicializar este nó como principal"
                 break
             fi
-            # Há réplicas com dados mas nenhum principal: criar aqui uma BD vazia seria perder
-            # tudo. O caminho certo é promover uma réplica (failover.sh) e este nó clona-a.
+            # há réplicas mas nenhum principal: não cria uma BD vazia, espera pelo failover
             log "há réplicas vivas ($(echo $others)) mas nenhum principal."
             log "não vou criar uma BD vazia. Promove uma réplica: docker compose exec pg-replica1 bash /scripts/failover.sh"
         fi
@@ -152,10 +132,7 @@ else
     done
 fi
 
-# Scripts de inicialização (só o nó de bootstrap os usa, e só com o volume vazio).
-# São copiados para dentro do contentor em vez de montados diretamente: no Docker Desktop
-# (macOS/Windows) os ficheiros montados podem não ter permissão de execução
-# ("bad interpreter: Permission denied"). A cópia também remove CRLF do Windows.
+# scripts de init copiados para dentro do contentor (evita o erro de permissões no macOS)
 if [ "${PG_BOOTSTRAP:-false}" = "true" ] && [ -d /scripts/init ]; then
     mkdir -p /docker-entrypoint-initdb.d
     for f in /scripts/init/*; do
@@ -165,9 +142,7 @@ if [ "${PG_BOOTSTRAP:-false}" = "true" ] && [ -d /scripts/init ]; then
     chmod 755 /docker-entrypoint-initdb.d/* 2>/dev/null || true
 fi
 
-# Vigia de failover automático (watchdog.sh): corre em segundo plano neste contentor e deteta
-# a falha do principal, promove a réplica mais adiantada e desliga um principal antigo que
-# reapareça. Copiado para /tmp pelo mesmo motivo dos scripts de init (permissões e CRLF).
+# vigia de failover em segundo plano
 WATCHDOG_SRC="${PG_WATCHDOG_SCRIPT:-/scripts/watchdog.sh}"
 if [ "${PG_WATCHDOG:-true}" = "true" ] && [ -f "$WATCHDOG_SRC" ]; then
     tr -d '\r' < "$WATCHDOG_SRC" > /tmp/pg-watchdog.sh

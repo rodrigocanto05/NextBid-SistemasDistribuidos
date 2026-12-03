@@ -1,4 +1,4 @@
-﻿// Wires up the "Criar Leilão" modal — must be loaded AFTER the other novo-leilao modules
+﻿// Liga a janela "Criar Leilão" (carregar depois dos outros ficheiros novo-leilao)
 window.NB = window.NB || {};
 NB.NovoLeilao = NB.NovoLeilao || {};
 
@@ -14,7 +14,7 @@ NB.NovoLeilao.init = function (onSuccess) {
     });
 };
 
-// Produto: 3 a 15 fotos, condição obrigatória. Serviço: 1 a 15 fotos, sem condição.
+// produto: 3 a 15 fotos; serviço: 1 a 15
 NB.NovoLeilao.minPhotos = function () {
     return document.getElementById('nl-tipo')?.value === 'service' ? 1 : 3;
 };

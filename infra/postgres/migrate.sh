@@ -1,13 +1,7 @@
 #!/usr/bin/env bash
-# Aplica as migrações em falta (infra/postgres/migrations/*.sql) no nó PRINCIPAL.
-#
-#   * Base de dados criada antes de uma migração (ex.: volumes de uma versão anterior):
-#       docker compose exec -T pg-primary bash /scripts/migrate.sh
-#     (trocar pg-primary pelo nó que for o principal atual; ver a página /estado)
-#   * Base de dados nova: o init/04_migrations.sh chama este script, não é preciso fazer nada.
-#
-# Cada migração corre numa transação, junto com o registo em schema_migration: ou fica aplicada
-# e registada, ou nada muda. As réplicas recebem as alterações pela replicação.
+# Aplica as migrações que faltam, no nó principal.
+# Uso: docker compose exec -T pg-primary bash /scripts/migrate.sh
+# Numa BD nova não é preciso (o 04_migrations.sh já o chama).
 set -Eeuo pipefail
 
 DIR="${MIGRATIONS_DIR:-/scripts/migrations}"
@@ -29,7 +23,7 @@ for f in $(ls "$DIR"/*.sql | sort); do
         continue
     fi
     echo "migração $v"
-    tr -d '\r' < "$f" > /tmp/migration.sql   # protege contra fins de linha CRLF (clone no Windows)
+    tr -d '\r' < "$f" > /tmp/migration.sql   # tira o CRLF do Windows
     "${PSQL[@]}" -v app_user="${APP_DB_USER:-nextbid}" \
         -v ia_user="${IA_DB_USER:-nextbid_ia}" -v ia_password="${IA_DB_PASSWORD:?define IA_DB_PASSWORD no .env}" \
         --single-transaction \

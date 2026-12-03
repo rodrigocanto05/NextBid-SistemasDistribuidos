@@ -1,14 +1,5 @@
-// Autenticação com JWT (substitui a tabela auth_tokens do PHP).
-//
-// Porque é que isto funciona com 2 instâncias: todas assinam e validam com o mesmo JWT_SECRET,
-// por isso um token emitido pela api1 é aceite pela api2 sem estado partilhado em memória.
-//
-// Mesmo assim cada pedido autenticado faz UMA leitura à BD (como o PHP fazia a auth_tokens):
-//   * confirma que o utilizador ainda existe;
-//   * compara usr_token_version com o `tv` do token -> é assim que o logout_all invalida
-//     todas as sessões de uma vez;
-//   * verifica se este token foi terminado com logout (revoked_token, ver services/tokens.js);
-//   * lê o papel atual (se um admin perder o papel, perde-o já, não daqui a 7 dias).
+// Autenticação com JWT. As 2 APIs usam o mesmo JWT_SECRET.
+// Em cada pedido confirma na BD a versão do token, o logout e o papel do utilizador.
 
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
@@ -27,11 +18,8 @@ function signToken(user) {
     return { token, expiresAt: new Date(exp * 1000) };
 }
 
-// Login com 2FA, passo 1 -> passo 2. Depois da password certa, a API ainda não dá a sessão:
-// devolve este "desafio", um JWT de 5 minutos que só prova que a password já foi verificada.
-// No passo 2 o browser envia-o junto com o código da app. Como é assinado com o JWT_SECRET,
-// a api2 aceita um desafio emitido pela api1 (não há estado em memória entre os dois passos).
-// O campo typ impede que seja usado como token de sessão (ver authenticate).
+// Login com 2FA: depois da password dá-se um "desafio" de 5 minutos,
+// que só serve para o passo do código (não é uma sessão).
 const CHALLENGE_TTL = '5m';
 
 function signChallenge(user) {
@@ -72,7 +60,7 @@ async function authenticate(req) {
         }
         throw new HttpError(401, 'Token inválido.');
     }
-    // Um desafio 2FA (typ: '2fa') não é uma sessão: só serve para o /api/auth/login_2fa.
+    // um desafio 2FA não serve como sessão
     if (payload.typ) throw new HttpError(401, 'Token inválido.');
 
     const { rows } = await db.read(

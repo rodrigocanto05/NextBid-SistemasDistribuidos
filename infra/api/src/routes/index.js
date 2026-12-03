@@ -1,8 +1,4 @@
-// Todas as rotas da API num só sítio: é aqui que se vê a superfície da API.
-//
-// Convenção: routes/ trata de HTTP (ler e validar a entrada, códigos de resposta, forma do JSON);
-// services/ tem as regras de negócio e o SQL. Uma rota nunca fala com a base de dados diretamente.
-// Os caminhos antigos do frontend (/backend/api/x/y.php) chegam aqui já reescritos (ver app.js).
+// Todas as rotas da API. As rotas validam o pedido e chamam os services, onde está o SQL.
 
 const express = require('express');
 

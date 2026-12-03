@@ -1,9 +1,9 @@
-/* ─── Base ───────────────────────────────────── */
+/* Base */
 @import url("./reset.css");
 @import url("./layout.css");
 @import url("./utils.css");
 
-/* ─── Components ─────────────────────────────── */
+/* Componentes */
 @import url("./components/buttons/buttons.css");
 @import url("./components/forms/forms.css");
 @import url("./components/dropdown/dropdown.css");
@@ -22,7 +22,7 @@
 @import url("./components/stats/stats.css");
 @import url("./components/tabs/tabs.css");
 
-/* ─── Page-specific ──────────────────────────── */
+/* Páginas */
 @import url("./pages/leilao-detail.css");
 @import url("./pages/my-auctions.css");
 @import url("./pages/notifications.css");

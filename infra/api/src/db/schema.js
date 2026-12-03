@@ -1,13 +1,10 @@
-// Verificação do esquema no arranque. As tabelas novas chegam por migrações
-// (infra/postgres/migrations): numa base de dados criada antes delas, a API arrancava e os lances
-// falhavam com "relation outbox does not exist". Assim o problema aparece logo nos logs, com o
-// comando que o resolve.
+// No arranque, avisa nos logs se faltar aplicar alguma migração.
 
 const db = require('./pool');
 const log = require('../lib/log');
 
 const REQUIRED = ['outbox', 'processed_event', 'revoked_token'];
-// Colunas acrescentadas por migrações a tabelas que já existiam (002: 2FA)
+// colunas novas de migrações (002: 2FA)
 const REQUIRED_COLUMNS = ['users.usr_2fa_enabled'];
 
 async function check() {

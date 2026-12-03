@@ -83,7 +83,7 @@ x-pg: &pg
     REPLICATION_PASSWORD: ${PG_REPLICATION_PASSWORD:?define PG_REPLICATION_PASSWORD no .env}
     APP_DB_USER: nextbid
     APP_DB_PASSWORD: ${DB_PASSWORD}
-    # Utilizador só de leitura da componente de IA (migração 003; repositório NextBid-IA)
+    # utilizador da IA (migração 003)
     IA_DB_USER: nextbid_ia
     IA_DB_PASSWORD: ${IA_DB_PASSWORD:-muda-esta-password-ia}
     PG_NODES: pg-primary,pg-replica1,pg-replica2
@@ -96,10 +96,8 @@ x-pg: &pg
   networks: [ data ]
 
 services:
-  # Certificado HTTPS dos Nginx. Corre uma vez no arranque e termina: se ainda não existir
-  # infra/nginx/certs/nextbid.crt, gera um certificado autoassinado (válido para localhost,
-  # 127.0.0.1 e os nomes internos nginx/nginx2). Se já existir, não faz nada.
-  # Para gerar outro: apagar a pasta infra/nginx/certs e fazer docker compose up -d.
+  # Gera o certificado HTTPS autoassinado na primeira vez (infra/nginx/certs).
+  # Para gerar outro: apagar a pasta e fazer docker compose up -d.
   certs:
     image: alpine:3.21
     restart: "no"
@@ -122,10 +120,8 @@ services:
           -addext "extendedKeyUsage=serverAuth"
         echo "certificado HTTPS gerado em infra/nginx/certs/"
 
-  # Porta de entrada redundante: dois Nginx iguais (8080 e 8081), com a mesma configuração.
-  # Se um cair, o site continua acessível pelo outro. Ambos usam o mesmo cookie de afinidade,
-  # por isso um browser vai parar ao mesmo servidor (api1/api2) seja qual for a entrada.
-  # Só HTTPS: https://localhost:8080 e https://localhost:8081 (http:// é redirecionado).
+  # Dois Nginx iguais: https://localhost:8080 e https://localhost:8081.
+  # Se um cair, o site continua no outro.
   nginx: &nginx
     image: nginx:1.28-alpine
     restart: unless-stopped
@@ -151,12 +147,8 @@ services:
     ports:
       - "8081:443"
 
-  # Endereço público para a apresentação (Cloudflare Quick Tunnel, sem conta, com HTTPS).
-  # Só arranca com o perfil "publico":   docker compose --profile publico up -d
-  # O link https://<aleatório>.trycloudflare.com aparece em:   docker compose logs cloudflared
-  # O túnel liga ao Nginx 1; o link muda sempre que o contentor é recriado.
-  # Também entre o túnel e o Nginx o tráfego vai em HTTPS. --no-tls-verify porque o certificado
-  # do Nginx é autoassinado (o browser vê o certificado válido do Cloudflare).
+  # Link público para a apresentação (Cloudflare Tunnel).
+  # docker compose --profile publico up -d  e o link aparece em  docker compose logs cloudflared
   cloudflared:
     image: cloudflare/cloudflared:2026.5.0
     profiles: [ publico ]

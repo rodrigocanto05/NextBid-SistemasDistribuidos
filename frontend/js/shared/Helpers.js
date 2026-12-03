@@ -35,8 +35,7 @@ NB.apiGet = async function (path) {
     return res.json();
 };
 
-// GET com cópia local: guarda a última resposta boa e, se a API ou a BD não responderem
-// (erro de rede ou 5xx), devolve essa cópia e mostra um aviso. Erros 4xx não usam a cópia.
+// GET com cópia local: se a API falhar mostra a última resposta e um aviso
 NB.apiGetCached = async function (path) {
     const key = `nb_cache:${path}`;
     const headers = {};
@@ -88,7 +87,7 @@ NB.apiPost = async function (path, body, opts = {}) {
     return res.json();
 };
 
-// type 'product' | 'service' filtra; sem type agrupa em Produtos / Serviços.
+// type: product ou service; sem type agrupa os dois
 NB.loadCategoriesInto = function (selectId, type) {
     const sel = document.getElementById(selectId);
     if (!sel) return Promise.resolve([]);
@@ -147,10 +146,7 @@ NB.formatRelativeTime = function (isoLike) {
 };
 
 
-// ── Afinidade de sessão (sticky) ─────────────────────────────────────────────────────────
-// Identificador aleatório deste browser. O Nginx usa-o para mandar o browser sempre para o
-// mesmo servidor (api1 ou api2) enquanto ele estiver vivo (ver infra/nginx/nextbid.conf).
-// O servidor que está a atender este browser vê-se na página /estado, não no site.
+// cookie de afinidade (nb_sticky) usado pelo Nginx
 (function () {
     if (/(?:^|; )nb_sticky=/.test(document.cookie)) return;
     const id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()

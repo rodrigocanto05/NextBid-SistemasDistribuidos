@@ -14,7 +14,7 @@ NB._brokenWheel = `
     </div>`;
 
 NB.createCard = function (leilao, opts = {}) {
-    // img_path in DB already contains 'uploads/products/xxx' — do not double it
+    // img_path já vem com uploads/products/
     const imgUrl = leilao.main_image
         ? `${NB.BASE_URL}/${String(leilao.main_image).replace(/^\/+/, '')}`
         : '';

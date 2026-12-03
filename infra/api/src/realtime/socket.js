@@ -1,17 +1,5 @@
-// Tempo real com Socket.IO.
-//
-// Problema com 2 instâncias: um browser ligado à api2 não recebe um evento emitido na api1.
-// O adaptador Redis resolve isto: cada emit é publicado num canal Redis e as 2 instâncias
-// entregam-no aos seus clientes (comunicação em grupo / multicast, slides de Sis-Dis, cap. 2).
-//
-// Salas: `auction:<id>`. O browser entra na sala do leilão que está a ver.
-// Eventos emitidos:
-//   bid:new         { product_id, bid_id, amount, bidder_id, bidder_name, bid_count, created_at, instance }
-//   auction:closed  { product_id, status, winner_id, amount }
-//   chat:new        { product_id, cht_id }
-//
-// O cliente deve usar `transports: ['websocket']`: o modo polling precisa de sticky sessions,
-// e o Nginx reparte os pedidos pelas 2 instâncias.
+// Tempo real com Socket.IO. O adaptador Redis passa os eventos entre as 2 APIs.
+// Sala por leilão: auction:<id>. Eventos: bid:new, auction:closed, chat:new.
 
 const { Server } = require('socket.io');
 const { createAdapter } = require('@socket.io/redis-adapter');
@@ -47,7 +35,7 @@ function init(httpServer) {
             const pid = Number.parseInt(id, 10);
             if (pid > 0) socket.leave(`auction:${pid}`);
         });
-        // Página "Arquitetura ao vivo" (/estado): recebe os eventos de todos os leilões
+        // página /estado
         socket.on('dashboard:join', () => socket.join('dashboard'));
     });
 
