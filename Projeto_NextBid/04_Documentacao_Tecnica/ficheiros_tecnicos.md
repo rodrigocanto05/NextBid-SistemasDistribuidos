@@ -1,6 +1,6 @@
 # Ficheiros Técnicos – NextBid (2.ª entrega)
 
-Esta pasta reúne a documentação técnica do sistema: arquitetura, diagramas UML, estrutura da base de dados, capturas da aplicação e repositório Git. O modelo de faltas e os cenários de falha estão em [`modelo_de_faltas.md`](modelo_de_faltas.md).
+Esta pasta reúne a documentação técnica do sistema: arquitetura, diagramas UML, estrutura da base de dados, capturas da aplicação e repositório Git. O modelo de faltas e os cenários de falha estão em [`modelo_de_faltas.md`](modelo_de_faltas.md) e a segurança em [`seguranca.md`](seguranca.md).
 
 | Ficheiro | Conteúdo |
 |---|---|
@@ -10,6 +10,7 @@ Esta pasta reúne a documentação técnica do sistema: arquitetura, diagramas U
 | `diagramas/04_sequencia_lance_simples.svg` | Diagrama de sequência de um lance (UML), versão simples |
 | `diagramas/05_sequencia_lance_detalhada.svg` / `.png` | Diagrama de sequência de um lance (UML), versão detalhada |
 | `modelo_de_faltas.md` | Modelo de faltas e cenários de falha testados |
+| `seguranca.md` | Segurança: ameaças, medidas, dados cifrados e testes |
 
 As versões em alta resolução (JPEG, 3000 px ou mais) estão em `../02_Imagens/`.
 

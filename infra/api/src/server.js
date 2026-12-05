@@ -5,6 +5,7 @@ const config = require('./config');
 const log = require('./lib/log');
 const db = require('./db/pool');
 const schema = require('./db/schema');
+const twofa = require('./services/twofa');
 const redis = require('./lib/redis');
 const realtime = require('./realtime/socket');
 const publisher = require('./messaging/publisher');
@@ -18,7 +19,12 @@ const server = http.createServer(createApp());
 realtime.init(server); // Socket.IO + Redis
 
 db.start(); // ligação ao PostgreSQL
-schema.check(); // verifica as migrações
+// verifica as migrações e cifra os segredos 2FA que ainda estejam em claro
+schema
+    .check()
+    .then(ok => ok && twofa.cifrarSegredosAntigos())
+    .then(n => n && log.info(`2FA: ${n} segredo(s) antigo(s) cifrado(s)`))
+    .catch(e => log.warn(`2FA: não foi possível cifrar os segredos antigos (${e.message})`));
 publisher.start(); // ligação ao RabbitMQ
 jobs.start(); // tarefas do líder
 

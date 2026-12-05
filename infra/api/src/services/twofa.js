@@ -1,13 +1,18 @@
 // Regras da 2FA (o algoritmo TOTP está em lib/totp.js).
+// O segredo fica cifrado na BD (lib/cifra.js); só é decifrado para verificar um código.
 
 const bcrypt = require('bcryptjs');
 const QRCode = require('qrcode');
 const db = require('../db/pool');
 const totp = require('../lib/totp');
+const cifra = require('../lib/cifra');
+const log = require('../lib/log');
 const { fail } = require('../lib/http');
 
 const MAX_FAILURES = 5; // erros seguidos antes de bloquear
 const LOCK_MINUTES = 15; //   duração do bloqueio
+
+const contexto = userId => `usr:${userId}`;
 
 async function status(userId) {
     const { rows } = await db.read('select usr_2fa_enabled from users where usr_id = $1', [userId]);
@@ -19,7 +24,7 @@ async function setup(userId, email) {
     const secret = totp.generateSecret();
     const { rowCount } = await db.write(
         'update users set usr_2fa_secret = $1, usr_2fa_last_step = 0 where usr_id = $2 and not usr_2fa_enabled',
-        [secret, userId],
+        [cifra.cifrar(secret, contexto(userId)), userId],
     );
     if (!rowCount) throw fail('A autenticação de dois fatores já está ativa.');
 
@@ -47,7 +52,21 @@ async function verifyCode(userId, code, { requireEnabled = true } = {}) {
             return { ok: false, message: `Demasiados códigos errados. Tenta novamente daqui a ${u.minutes_left} min.` };
         }
 
-        const step = totp.verify(u.usr_2fa_secret, code, u.usr_2fa_last_step);
+        let secret;
+        try {
+            if (cifra.estaCifrado(u.usr_2fa_secret)) {
+                secret = cifra.decifrar(u.usr_2fa_secret, contexto(userId));
+            } else {
+                // segredo antigo, de antes da cifra: cifra-o já
+                secret = u.usr_2fa_secret;
+                await c.query('update users set usr_2fa_secret = $2 where usr_id = $1', [userId, cifra.cifrar(secret, contexto(userId))]);
+            }
+        } catch (e) {
+            log.error(`2FA: não foi possível decifrar o segredo do utilizador ${userId} (${e.message})`);
+            return { ok: false, message: 'Não foi possível verificar o código.' };
+        }
+
+        const step = totp.verify(secret, code, u.usr_2fa_last_step);
         if (step === null) {
             const failures = u.usr_2fa_failures + 1;
             if (failures >= MAX_FAILURES) {
@@ -97,4 +116,18 @@ async function disable(userId, password, code) {
     );
 }
 
-module.exports = { status, setup, verifyCode, enable, disable };
+// no arranque: cifra os segredos guardados antes de existir a cifra
+async function cifrarSegredosAntigos() {
+    const { rows } = await db.write(
+        "select usr_id, usr_2fa_secret from users where usr_2fa_secret is not null and usr_2fa_secret not like 'v1:%'",
+    );
+    for (const r of rows) {
+        await db.write(
+            'update users set usr_2fa_secret = $2 where usr_id = $1 and usr_2fa_secret = $3',
+            [r.usr_id, cifra.cifrar(r.usr_2fa_secret, contexto(r.usr_id)), r.usr_2fa_secret],
+        );
+    }
+    return rows.length;
+}
+
+module.exports = { status, setup, verifyCode, enable, disable, cifrarSegredosAntigos };

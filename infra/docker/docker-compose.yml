@@ -11,6 +11,8 @@ x-api: &api
     DB_USER: nextbid
     DB_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD no .env}
     JWT_SECRET: ${JWT_SECRET:?define JWT_SECRET no .env}
+    # chave da cifra do segredo 2FA na BD (só as APIs precisam dela)
+    DATA_ENC_KEY: ${DATA_ENC_KEY:?define DATA_ENC_KEY no .env (openssl rand -hex 32)}
     REDIS_URL: redis://redis:6379
     RABBITMQ_HOST: rabbitmq
     RABBITMQ_USER: nextbid

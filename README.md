@@ -97,6 +97,10 @@ sem aviso, e o tráfego entre o túnel e o Nginx também vai em HTTPS.
   Authy) e confirma-se com o primeiro código. A partir daí, o login pede a password e o código de
   6 dígitos da app. Códigos já usados não voltam a ser aceites, e 5 códigos errados seguidos
   bloqueiam a verificação durante 15 minutos. Para desativar, é preciso a password e um código.
+- **Segredo do 2FA cifrado na base de dados** (AES-256-GCM). A chave é a `DATA_ENC_KEY` do `.env`
+  e nunca vai para a base de dados: quem ler a tabela `users` não consegue gerar os códigos.
+  Num `.env` antigo é preciso acrescentar a chave (ver `.env.example`); para gerar uma nova:
+  `openssl rand -hex 32`. Os segredos guardados antes da cifra são cifrados quando a API arranca.
 
 Base de dados criada antes destas alterações (volumes já existentes): aplicar a migração do 2FA no
 nó principal (normalmente o `pg-primary`; ver a página `/estado`):

@@ -1,0 +1,60 @@
+# Segurança – NextBid (3.ª entrega)
+
+## 1. Propriedades que queremos garantir
+
+* **Confidencialidade:** as passwords, os segredos do 2FA e o tráfego entre o browser e o servidor não podem ser lidos por terceiros.
+* **Integridade:** um lance, um saldo ou uma sessão só podem ser alterados por quem tem permissão, e um token alterado é recusado.
+* **Autenticidade:** cada pedido é feito por quem diz ser. Com 2FA ativa, saber a password não chega para entrar.
+* **Disponibilidade:** tratada na parte de Sistemas Distribuídos (redundância e failover). Aqui entra só o limite de tentativas de login, para um ataque de força bruta não sobrecarregar a API.
+
+## 2. Ameaças e medidas
+
+| Ameaça | Medida no NextBid | Onde está |
+|---|---|---|
+| Alguém na mesma rede lê o tráfego (ex.: Wi-Fi público) | HTTPS em todo o site, só TLS 1.2 e 1.3. Um pedido em HTTP é redirecionado para HTTPS. No link público (Cloudflare Tunnel) também há HSTS. | `infra/nginx/nextbid.conf` |
+| Fuga da base de dados | Passwords guardadas com bcrypt (custo 10), que não se consegue reverter. Segredo do 2FA cifrado com AES-256-GCM, com a chave fora da base de dados. | `services/users.js`, `lib/cifra.js` |
+| Força bruta nas passwords | Máximo de 5 pedidos por segundo por IP nas rotas de autenticação (`/api/auth/`), com uma folga de 10; a partir daí o Nginx responde 429. | `infra/nginx/nextbid.conf` |
+| Password roubada (ex.: phishing) | 2FA com códigos TOTP de 6 dígitos. Um código já usado não volta a servir e 5 códigos errados seguidos bloqueiam a verificação durante 15 minutos. | `services/twofa.js`, `lib/totp.js` |
+| Sessão roubada ou token alterado | Tokens JWT assinados (HS256), válidos 7 dias. Em cada pedido a API confirma na base de dados se o token não foi terminado. O logout revoga o token, o "terminar todas as sessões" e a mudança de password invalidam os tokens antigos. Mudar a password pede a password atual. | `lib/auth.js`, `services/tokens.js` |
+| Login a meio (só com a password) usado como sessão | Com 2FA, a password dá apenas um "desafio" de 5 minutos, que não abre nenhuma rota. | `lib/auth.js`, `routes/auth.js` |
+| SQL injection | Todas as consultas são parametrizadas (`$1, $2…`); o texto do utilizador nunca entra no SQL. | `services/*.js` |
+| Clickjacking e páginas a "adivinhar" o tipo de ficheiro | Cabeçalhos `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff` e `Referrer-Policy`. | `infra/nginx/nextbid.conf` |
+| Upload de ficheiros perigosos | Só imagens JPEG, PNG e WEBP, até 5 MB (fotos dos leilões) ou 3 MB (foto de perfil). O Nginx nunca serve `.php`, `.js` ou `.html` da pasta de uploads. | `lib/uploads.js`, `infra/nginx/nextbid.conf` |
+| Utilizador normal a usar funções de administrador | O papel é verificado no servidor em cada pedido (não basta esconder o botão). O painel da IA também só aceita administradores. | `lib/auth.js`, `ia-fraude/servico/painel.py` |
+| Texto malicioso nos nomes (XSS) no painel da IA | O painel escapa todo o texto que vem da base de dados antes de o mostrar. | `ia-fraude/servico/painel.py` |
+| Um componente comprometido | Privilégio mínimo: a API usa um utilizador da base de dados que só lê e escreve dados (não cria nem apaga tabelas); a IA usa outro que só lê as colunas de que precisa. A consola do RabbitMQ só abre no próprio computador e a base de dados não tem portas abertas para fora do Docker. | `infra/postgres/init/03_grants.sh`, migração `003` |
+| Pedido de lance repetido | Cada lance leva uma `Idempotency-Key`; repetir o pedido não cria outro lance. | `services/bids.js` |
+| Passwords e chaves no GitHub | Ficam no `.env`, que não vai para o repositório. No GitHub só está o `.env.example`. | `.gitignore` |
+
+## 3. Que dados ciframos
+
+* **Passwords:** não são cifradas, são transformadas com **bcrypt**. A diferença é que uma cifra pode ser desfeita com a chave e um hash não. Para o login só precisamos de comparar, por isso o hash é a opção mais segura.
+* **Segredo do 2FA:** é **cifrado** com AES-256-GCM, porque a API precisa do valor original para calcular os códigos. A chave (`DATA_ENC_KEY`) está no `.env`, só as duas APIs a recebem, e nunca é gravada na base de dados. O que fica na coluna `usr_2fa_secret` é `v1:` seguido do texto cifrado. O GCM também deteta alterações: se alguém copiar o valor cifrado de um utilizador para outro, a verificação falha (o id do utilizador entra na autenticação da cifra).
+* **Tráfego:** cifrado pelo HTTPS.
+* **Não ciframos** os emails, os nomes, os saldos nem os lances. São usados em consultas e listagens, e cifrá-los complicava muito o sistema. Ficam protegidos pelas permissões da base de dados (só a API os lê e a IA não vê os emails nem os saldos) e por a base de dados não estar acessível de fora.
+
+## 4. Testes feitos
+
+| Teste | Resultado |
+|---|---|
+| Ver a coluna das passwords na base de dados | Só aparecem hashes `$2a$10$…` |
+| Ver a coluna do segredo 2FA na base de dados | Só aparece `v1:` + texto cifrado |
+| Copiar o segredo cifrado de um utilizador para outro e tentar o login | Recusado ("Não foi possível verificar o código") |
+| Utilizador com 2FA: login só com a password | Recebe um desafio, não uma sessão; com o código da app entra |
+| 20 tentativas de login seguidas com a password errada | As primeiras 11 dão 401; a partir daí 429 (bloqueado pelo Nginx) |
+| Usar um token depois do logout | "Token inválido." |
+| Token com a assinatura alterada | "Token inválido." |
+| Utilizador normal numa rota de administrador | 403, "Apenas administradores." |
+| Login com `' or '1'='1` no email e na password | "Credenciais inválidas." |
+| Pedir `.php` e `.js` na pasta de uploads | 403 |
+| Abrir o site em HTTP | Redirecionado para HTTPS (301) |
+| Ligar com TLS 1.1 | Ligação recusada |
+| Utilizador da aplicação a criar uma tabela | `permission denied for schema public` |
+| Utilizador da IA a ler as passwords | `permission denied for table users` |
+
+## 5. Limitações
+
+* O certificado em `localhost` é autoassinado: o browser mostra um aviso até se confiar nele. No link público o certificado é o da Cloudflare.
+* O token fica no `localStorage` do browser. Se houvesse uma falha de XSS no site, o token podia ser lido. Um cookie `HttpOnly` evitava isso, mas obrigava a mudar a autenticação toda.
+* A chave da cifra está no `.env`. Num servidor real devia estar num gestor de segredos e ser trocada de vez em quando.
+* Os emails e os saldos não estão cifrados na base de dados (ver secção 3).
