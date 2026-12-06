@@ -1,7 +1,7 @@
 // /api/health e /api/cluster (healthcheck do Docker e página /estado)
 const express = require('express');
 const db = require('../db/pool');
-const redis = require('../lib/redis');
+const realtime = require('../realtime/socket');
 const jobs = require('../jobs');
 const publisher = require('../messaging/publisher');
 const outbox = require('../messaging/outbox');
@@ -34,8 +34,10 @@ router.get('/health', async (req, res) => {
         db: dbState,
         db_primary: primary ? `${primary.host}:${primary.port}` : null,
         db_timeline: primary ? primary.timeline : null,
-        redis: redis.isReady() ? 'up' : 'down',
         rabbitmq: publisher.isReady() ? 'up' : 'down',
+        rabbitmq_node: publisher.node,
+        // eventos entre as APIs (exchange nextbid.realtime)
+        realtime: realtime.isReady() ? 'up' : 'down',
         job_leader: jobs.isLeader(),
         uptime_s: Math.round(process.uptime()),
     });
@@ -49,7 +51,6 @@ router.get('/cluster', async (req, res) => {
         status: 'success',
         instance: config.instanceId,
         api_primary: db.status(),
-        redis: redis.isReady() ? 'up' : 'down',
         nodes,
         rabbitmq: broker,
         outbox: pending,

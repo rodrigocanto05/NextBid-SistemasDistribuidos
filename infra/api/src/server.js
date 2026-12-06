@@ -6,7 +6,6 @@ const log = require('./lib/log');
 const db = require('./db/pool');
 const schema = require('./db/schema');
 const twofa = require('./services/twofa');
-const redis = require('./lib/redis');
 const realtime = require('./realtime/socket');
 const publisher = require('./messaging/publisher');
 const jobs = require('./jobs');
@@ -16,7 +15,7 @@ const { ignoreUnhandledRejections, onShutdown } = require('./lib/process');
 ignoreUnhandledRejections();
 
 const server = http.createServer(createApp());
-realtime.init(server); // Socket.IO + Redis
+realtime.init(server); // Socket.IO, eventos entre APIs pelo RabbitMQ
 
 db.start(); // ligação ao PostgreSQL
 // verifica as migrações e cifra os segredos 2FA que ainda estejam em claro
@@ -35,6 +34,5 @@ onShutdown(async () => {
     await realtime.close();
     await new Promise(resolve => server.close(resolve));
     await publisher.close();
-    await redis.closeAll();
     await db.stop();
 });

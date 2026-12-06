@@ -1,30 +1,32 @@
-// Permite ao worker mandar eventos Socket.IO para os browsers, pelo Redis.
+// Permite ao worker mandar eventos Socket.IO para os browsers:
+// publica no exchange nextbid.realtime e as APIs entregam aos clientes ligados a elas.
 
-const { Emitter } = require('@socket.io/redis-emitter');
 const config = require('../config');
 const log = require('../lib/log');
-const { makeClient } = require('../lib/redis');
+const bus = require('./bus');
 
-let emitter;
+let client;
+let warned = false;
 
-function get() {
-    if (emitter === undefined) {
-        const client = makeClient('socket-emitter');
-        emitter = client ? new Emitter(client) : null;
-        if (!emitter) log.warn('REDIS_URL vazio: o worker não avisa os browsers (ficam com o polling)');
+function init() {
+    if (client === undefined) {
+        client = config.rabbitmq.enabled ? bus.start({ name: `${config.instanceId}-realtime` }) : null;
+        if (!client) log.warn('RABBITMQ_HOSTS vazio: o worker não avisa os browsers (ficam com o polling)');
     }
-    return emitter;
+    return client;
 }
 
 // mesmas salas do socket.js
 function toAuction(productId, event, payload) {
-    const e = get();
-    if (!e) return;
-    try {
-        e.to([`auction:${productId}`, 'dashboard']).emit(event, { ...payload, instance: config.instanceId });
-    } catch (err) {
-        log.warn(`falha a emitir ${event}: ${err.message}`);
-    }
+    const ok = bus.publish(init(), [`auction:${productId}`, 'dashboard'], event, { ...payload, instance: config.instanceId });
+    if (!ok && !warned) log.warn(`tempo real indisponível: ${event} não foi enviado (os browsers apanham no polling)`);
+    warned = !ok;
 }
 
-module.exports = { toAuction, init: get };
+const isReady = () => !!client && client.isReady();
+
+async function close() {
+    if (client) await client.close();
+}
+
+module.exports = { toAuction, init, isReady, close };

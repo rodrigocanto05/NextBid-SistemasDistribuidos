@@ -6,7 +6,6 @@ const config = require('./config');
 const log = require('./lib/log');
 const db = require('./db/pool');
 const schema = require('./db/schema');
-const redis = require('./lib/redis');
 const emitter = require('./realtime/emitter');
 const { RabbitClient } = require('./messaging/rabbit');
 const { assertTopology } = require('./messaging/topology');
@@ -19,7 +18,7 @@ ignoreUnhandledRejections();
 const consumer = createConsumer({ ...notifications, prefetch: config.rabbitmq.prefetch });
 
 const rabbit = new RabbitClient({
-    url: config.rabbitmq.url,
+    urls: config.rabbitmq.urls,
     name: config.instanceId,
     topology: assertTopology,
     setup: consumer.setup, // ao ligar ao RabbitMQ
@@ -39,7 +38,8 @@ const health = http.createServer((req, res) => {
             queue: notifications.queue,
             rabbitmq: rabbit.isReady() ? 'up' : 'down',
             db_primary: db.status() ? `${db.status().host}:${db.status().port}` : null,
-            redis: redis.isReady() ? 'up' : 'down',
+            rabbitmq_node: rabbit.node,
+            realtime: emitter.isReady() ? 'up' : 'down',
             ...consumer.stats(),
             uptime_s: Math.round(process.uptime()),
         }),
@@ -55,7 +55,7 @@ health.listen(config.port, () => log.info(`worker pronto (health na porta ${conf
 onShutdown(async () => {
     await consumer.stop(); // acaba as mensagens a meio
     await rabbit.close();
+    await emitter.close();
     health.close();
-    await redis.closeAll();
     await db.stop();
 });
