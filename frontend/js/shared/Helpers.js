@@ -145,11 +145,3 @@ NB.formatRelativeTime = function (isoLike) {
     return new Date(t).toLocaleDateString('pt-PT');
 };
 
-
-// cookie de afinidade (nb_sticky) usado pelo Nginx
-(function () {
-    if (/(?:^|; )nb_sticky=/.test(document.cookie)) return;
-    const id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
-        : String(Math.random()).slice(2) + Date.now();
-    document.cookie = `nb_sticky=${id}; path=/; max-age=31536000; SameSite=Lax`;
-})();

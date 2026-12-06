@@ -24,17 +24,21 @@ Todos os componentes correm em contentores Docker, com redundância em cada cama
 |---|---|---|---|
 | Entrada / cliente | Nginx | 2 (portas 8080 e 8081, só HTTPS) | Servem o frontend e repartem os pedidos pelas APIs. Se um cair, o site continua no outro. |
 | Frontend | HTML, CSS e JavaScript | servido pelos 2 Nginx | Site de leilões, com lances e chat em tempo real (WebSocket / Socket.IO). |
-| Serviços | API Node.js (Express) | 2 (`api1`, `api2`) | Sem estado (login com JWT): qualquer instância atende qualquer pedido. Cada browser fica no mesmo servidor enquanto ele estiver vivo. |
+| Serviços | API Node.js (Express) | 2 (`api1`, `api2`) | Sem estado (login com JWT): qualquer instância atende qualquer pedido. Atendem as duas ao mesmo tempo. |
 | Processamento assíncrono | Workers Node.js | 2 | Consomem os eventos dos lances (avisos, XP, mensagens no chat). |
-| Mensagens | RabbitMQ | 1 | Fila `notifications` (quorum queue) com fila de mensagens falhadas (DLQ). |
-| Tempo real | Redis | 1 | Leva os eventos de tempo real de uma API para a outra. |
+| Mensagens | RabbitMQ | 3 (cluster `rabbitmq1`–`rabbitmq3`) | Fila `notifications` e DLQ como quorum queues, replicadas nos 3 nós. Também leva os eventos de tempo real de uma API para a outra (exchange `nextbid.realtime`). |
 | Dados | PostgreSQL 17 | 3 (1 principal + 2 réplicas) | Replicação síncrona (`ANY 1`) e **failover automático**. |
 | Inteligência Artificial | Serviço `ia-fraude` (Python) | 2 | Analisa cada lance (Isolation Forest) e marca os suspeitos. Repositório [NextBid-IA](https://github.com/rodrigocanto05/NextBid-IA). |
 
 Mecanismos principais:
 
-- **Balanceamento com afinidade:** o Nginx escolhe o servidor a partir de um cookie do browser
-  (hash consistente). Se o servidor cair, o browser passa para o outro e regressa quando ele volta.
+- **Balanceamento:** cada Nginx reparte os pedidos pelas 2 APIs (`least_conn`: vai para a que
+  tem menos ligações abertas). Não há sessões fixas: as APIs não guardam estado e o tempo real
+  passa pelo RabbitMQ. Se uma API falhar, fica 10 s de fora e a outra atende tudo.
+- **Cluster RabbitMQ:** 3 nós com as filas quorum replicadas (precisam de 2 nós em 3 para
+  funcionar). As APIs, os workers e a IA conhecem os 3 nós e, se o seu cair, ligam a outro.
+- **Tempo real pelo RabbitMQ:** cada API tem uma fila temporária ligada ao exchange
+  `nextbid.realtime` e entrega o que lá chega aos browsers ligados a ela (Socket.IO).
 - **Replicação síncrona:** um lance só é confirmado depois de pelo menos uma réplica o ter guardado,
   por isso a falha do principal não perde lances aceites.
 - **Failover automático da base de dados:** cada nó PostgreSQL tem um vigia
@@ -65,13 +69,18 @@ docker compose ps             # esperar ~1 min: tudo "Up" / "healthy"
 | https://localhost:8080 | Site (Nginx 1) |
 | https://localhost:8081 | Site (Nginx 2) |
 | https://localhost:8080/estado | Página **Estado da arquitetura**: estado de cada componente em tempo real |
-| http://localhost:15672 | Consola do RabbitMQ (utilizador `nextbid`, password do `.env`) |
+| http://localhost:15672 | Consola do RabbitMQ no `rabbitmq1` (`15673` e `15674` para os outros nós; utilizador `nextbid`, password do `.env`) |
 | https://localhost:8080/ia/ | Painel da IA, só administradores (com o [NextBid-IA](https://github.com/rodrigocanto05/NextBid-IA) a correr) |
 
 Contas de teste (todas com a password **`nextbid123`**): `rodrigocanto@hotmail.com`,
 `rodrigodaibert@hotmail.com`, `mf2006@gmail.com`, `sandra@hotmail.com`, entre outras.
 
 Parar: `docker compose down` (os dados ficam guardados).
+
+Quem já tinha o NextBid a correr antes do cluster RabbitMQ: acrescentar `RABBITMQ_ERLANG_COOKIE`
+ao `.env` (ver `.env.example`), fazer `docker compose down --remove-orphans` e depois
+`docker compose up -d --build`. O volume antigo `rabbitmq-data` pode ser apagado; os eventos
+por publicar estão no outbox, no PostgreSQL.
 Apagar tudo e recriar a base de dados do zero: `docker compose down -v`.
 
 ### HTTPS
@@ -188,8 +197,8 @@ Abrir o link que aparece (e `<link>/estado` ao lado) e seguir os passos 1 a 8 ac
 | Falha do principal da BD | `docker compose kill pg-primary` | Em ~10-20 s uma réplica é promovida a principal (timeline sobe) e as APIs passam a usá-la. Durante esse tempo os lances são recusados (modo só de leitura). | `docker compose start pg-primary` (volta como réplica) |
 | Falha de um Nginx | `docker compose kill nginx` | O site deixa de abrir em https://localhost:8080 e continua em https://localhost:8081 (é preciso iniciar sessão de novo nessa porta). | `docker compose start nginx` |
 | Falha dos workers | `docker compose kill worker1 worker2` | Os lances continuam; os eventos ficam na fila `notifications` até os workers voltarem. | `docker compose start worker1 worker2` |
-| Falha do RabbitMQ | `docker compose kill rabbitmq` | Os lances continuam; os eventos ficam guardados no outbox (PostgreSQL) e são publicados por ordem quando o broker volta. | `docker compose start rabbitmq` |
-| Falha do Redis | `docker compose kill redis` | Os lances continuam; o tempo real entre as duas APIs para até o Redis voltar. | `docker compose start redis` |
+| Falha de um nó do RabbitMQ | `docker compose kill rabbitmq1` | Nada para: as filas quorum continuam nos outros 2 nós e quem estava ligado ao `rabbitmq1` liga a outro nó em ~1 s. | `docker compose start rabbitmq1` (volta a entrar no cluster) |
+| Falha do RabbitMQ inteiro | `docker compose kill rabbitmq1 rabbitmq2 rabbitmq3` | Os lances continuam; os eventos ficam guardados no outbox (PostgreSQL) e são publicados por ordem quando o cluster volta. O tempo real fica só para os clientes da própria API (os outros apanham no polling). | `docker compose start rabbitmq1 rabbitmq2 rabbitmq3` |
 | Falha de uma instância da IA | `docker stop nextbid-ia-ia-fraude-1` | A outra instância continua a analisar os lances e o painel continua a abrir. | `docker start nextbid-ia-ia-fraude-1` |
 
 Para ver as decisões do failover da base de dados:
@@ -214,8 +223,8 @@ docker compose exec -T api1 node scripts/stress-bids.js https://nginx 8 300 20
 | `frontend/` | Site (HTML, CSS, JavaScript), incluindo a página `/estado` |
 | `infra/api/` | API e workers em Node.js (Express, Socket.IO, RabbitMQ) |
 | `infra/postgres/` | Arranque dos nós, esquema, dados de teste, migrações (incluindo o utilizador da IA), vigia de failover (`watchdog.sh`) e failover manual (`failover.sh`) |
-| `infra/nginx/` | Configuração dos Nginx (HTTPS, balanceamento, afinidade, deteção de falhas, painel da IA em `/ia/`); `certs/` é gerada no arranque |
-| `infra/rabbitmq/` | Configuração do RabbitMQ |
+| `infra/nginx/` | Configuração dos Nginx (HTTPS, balanceamento pelas 2 APIs, deteção de falhas, painel da IA em `/ia/`); `certs/` é gerada no arranque |
+| `infra/rabbitmq/` | Configuração do cluster RabbitMQ (formação do cluster, partições, réplicas das filas quorum) |
 | `infra/seed-uploads/` | Imagens dos leilões de teste |
 | `infra/docker/` | `docker-compose.yml` com todos os serviços (o `compose.yaml` da raiz inclui-o, por isso os comandos correm na raiz) |
 | `.env.example` | Modelo das passwords e segredos; o `.env` real não vai para o Git |
