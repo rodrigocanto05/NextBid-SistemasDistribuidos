@@ -22,11 +22,10 @@ As versões em alta resolução (JPEG, 3000 px ou mais) estão em `../02_Imagens
 
 | Camada | Componentes | Função |
 |---|---|---|
-| Entrada / cliente | 2 × Nginx (portas 8080 e 8081) | Servem o frontend e repartem os pedidos pelos servidores. Se um Nginx falhar, o site continua acessível pelo outro. |
+| Entrada / cliente | 2 × Nginx (portas 8080 e 8081, só HTTPS) | Servem o frontend e repartem os pedidos pelos dois servidores (vai para o que tem menos ligações abertas). Se um Nginx falhar, o site continua acessível pelo outro. |
 | Frontend | HTML, CSS e JavaScript | Site de leilões. Os lances, o chat e as notificações chegam em tempo real por WebSocket (Socket.IO). |
-| Servidores | 2 × API Node.js (Express) | Não guardam estado: a sessão está no token JWT, por isso qualquer servidor atende qualquer utilizador. Cada browser fica no mesmo servidor enquanto ele estiver vivo (afinidade por cookie). Um dos servidores é o líder: fecha os leilões no fim do prazo e publica os eventos. Se o líder falhar, o outro assume. |
-| Tempo real | Redis | Passa os eventos de tempo real de um servidor para o outro, para que todos os browsers os recebam. |
-| Mensagens | RabbitMQ | Fila `notifications` (quorum queue) com os eventos dos lances, e uma fila de mensagens falhadas (DLQ). |
+| Servidores | 2 × API Node.js (Express) | Não guardam estado: a sessão está no token JWT, por isso qualquer servidor atende qualquer utilizador. Os dois atendem ao mesmo tempo. Um dos servidores é o líder: fecha os leilões no fim do prazo e publica os eventos. Se o líder falhar, o outro assume. |
+| Mensagens e tempo real | RabbitMQ, cluster de 3 nós | Filas `notifications`, DLQ e `ia-fraude` como quorum queues, replicadas nos 3 nós (funcionam com 2 em 3). O exchange `nextbid.realtime` passa os eventos de tempo real de um servidor para o outro. Servidores, workers e IA conhecem os 3 nós e, se o seu cair, ligam a outro. |
 | Processamento assíncrono | 2 × Worker Node.js | Tratam os efeitos de cada lance: notificações, pontos de experiência e mensagem no chat. |
 | Base de dados | PostgreSQL 17 (1 principal + 2 réplicas) | Replicação síncrona: cada lance só é confirmado depois de pelo menos uma réplica o guardar. Failover automático: se o principal falhar, a réplica mais atualizada é promovida. |
 | Inteligência Artificial | 2 × serviço `ia-fraude` (Python) | Recebe cada lance por uma fila própria do RabbitMQ, classifica-o com um Isolation Forest e guarda os alertas no esquema `ia` do PostgreSQL. Painel só para administradores em `https://localhost:8080/ia/`. Código no repositório [NextBid-IA](https://github.com/rodrigocanto05/NextBid-IA). |
@@ -37,7 +36,8 @@ Todos os componentes correm em contentores Docker (`infra/docker/docker-compose.
 * **Replicação síncrona em vez de assíncrona:** preferimos perder alguns milissegundos em cada lance a arriscar perder lances já confirmados quando o principal falha. Com duas réplicas e a regra `ANY 1`, a falha de uma réplica não bloqueia as escritas.
 * **Failover automático sem gestor central:** cada nó PostgreSQL tem um vigia (`infra/postgres/watchdog.sh`). Todas as réplicas aplicam a mesma regra para escolher o novo principal (a mais atualizada), por isso não é preciso um componente extra que pudesse ele próprio falhar.
 * **Lance síncrono, efeitos assíncronos:** o lance precisa de resposta imediata e consistente. As notificações e o chat podem chegar um pouco depois, por isso passam pelo RabbitMQ. O evento é gravado na mesma transação do lance (padrão outbox), para não se perder se o RabbitMQ estiver em baixo.
-* **Afinidade por cookie no Nginx:** cada browser fica sempre no mesmo servidor, o que torna a mudança de servidor visível e previsível nas demonstrações. Browsers diferentes continuam a ser repartidos pelos dois servidores.
+* **Balanceamento sem sessões fixas:** os servidores não guardam estado e o tempo real passa pelo RabbitMQ, por isso o Nginx pode mandar cada pedido para qualquer servidor (`least_conn`). O WebSocket de cada browser fica no servidor onde se ligou; se esse servidor cair, volta a ligar-se ao outro.
+* **Cluster RabbitMQ com filas quorum:** três nós com replicação Raft. Uma partição de rede isola no máximo um nó, que para (`pause_minority`), por isso nunca há dois lados a aceitar mensagens ao mesmo tempo.
 
 ---
 
