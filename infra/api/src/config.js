@@ -33,6 +33,9 @@ module.exports = {
     instanceId: process.env.INSTANCE_ID || require('os').hostname(),
     port: num('PORT', 3000),
 
+    // origens extra que podem usar a API a partir de outro site (o próprio site já é aceite)
+    corsOrigins: list(process.env.CORS_ORIGINS || ''),
+
     db: {
         // os 3 nós do PostgreSQL
         hosts: list(process.env.DB_HOSTS || 'localhost:5432'),

@@ -6,6 +6,7 @@ const { Server } = require('socket.io');
 const config = require('../config');
 const log = require('../lib/log');
 const bus = require('./bus');
+const { isAllowedOrigin } = require('../lib/origins');
 
 let io = null;
 let client = null;
@@ -23,7 +24,8 @@ function emitLocal(rooms, event, payload) {
 
 function init(httpServer) {
     io = new Server(httpServer, {
-        cors: { origin: '*' },
+        // só o próprio site abre o WebSocket (antes era '*')
+        allowRequest: (req, cb) => cb(null, isAllowedOrigin(req.headers.origin, req.headers.host)),
         // o frontend só usa WebSocket: o Nginx pode repartir sem sessões fixas
         transports: ['websocket', 'polling'],
     });
