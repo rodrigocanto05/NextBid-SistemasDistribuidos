@@ -18,6 +18,7 @@ x-api: &api
     RABBITMQ_USER: nextbid
     RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?define RABBITMQ_PASSWORD no .env}
     UPLOAD_DIR: /data/uploads
+    CORS_ORIGINS: ${CORS_ORIGINS:-}
     APP_TZ: Europe/Lisbon
     JOB_INTERVAL_MS: "5000"
     UV_THREADPOOL_SIZE: "16"
@@ -246,6 +247,10 @@ services:
   rabbitmq1:
     <<: *rabbitmq
     hostname: rabbitmq1
+    # o nome antigo "rabbitmq" continua a funcionar (versões anteriores da IA ligam a ele)
+    networks:
+      data:
+        aliases: [ rabbitmq ]
     volumes:
       - rabbitmq1-data:/var/lib/rabbitmq
       - ./infra/rabbitmq/nextbid.conf:/etc/rabbitmq/conf.d/20-nextbid.conf:ro
