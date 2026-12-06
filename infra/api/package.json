@@ -19,9 +19,9 @@
     "bcryptjs": "2.4.3",
     "express": "4.22.3",
     "jsonwebtoken": "9.0.3",
-    "multer": "2.0.2",
+    "multer": "2.5.0",
     "pg": "8.23.1",
     "qrcode": "1.5.4",
-    "socket.io": "4.8.3"
+    "socket.io": "4.8.4"
   }
 }
