@@ -6,6 +6,14 @@ function required(name) {
     return v;
 }
 
+// segredo do JWT: com menos de 32 caracteres pode ser adivinhado por força bruta
+function jwtSecret() {
+    if (process.env.NODE_ENV === 'test') return 'test-secret';
+    const s = required('JWT_SECRET');
+    if (s.length < 32) throw new Error('JWT_SECRET tem de ter pelo menos 32 caracteres (gerar com: openssl rand -hex 32)');
+    return s;
+}
+
 function list(value) {
     return String(value || '')
         .split(',')
@@ -51,7 +59,7 @@ module.exports = {
     },
 
     jwt: {
-        secret: process.env.NODE_ENV === 'test' ? 'test-secret' : required('JWT_SECRET'),
+        secret: jwtSecret(),
         expiresIn: process.env.JWT_EXPIRES_IN || '7d',
     },
 
