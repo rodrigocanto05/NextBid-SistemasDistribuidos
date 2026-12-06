@@ -6,6 +6,7 @@ const twofa = require('../services/twofa');
 const { signToken, signChallenge, verifyChallenge, requireAuth } = require('../lib/auth');
 const { HttpError, fail, str } = require('../lib/http');
 const { post } = require('./_util');
+const log = require('../lib/log');
 
 const router = express.Router();
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -69,7 +70,11 @@ post(router, '/login', async (req, res) => {
     if (!email || !password) throw fail('Email e password obrigatórios.');
 
     const u = await users.verifyCredentials(email, password);
-    if (!u) throw new HttpError(401, 'Credenciais inválidas. Tente novamente.');
+    if (!u) {
+        // registo das tentativas falhadas, com o IP real (ataques de força bruta)
+        log.warn(`login falhado: ${email.slice(0, 80).replace(/[\x00-\x1f]/g, '?')} (IP ${req.ip})`); // sem quebras de linha (não deixa falsificar o log)
+        throw new HttpError(401, 'Credenciais inválidas. Tente novamente.');
+    }
 
     if (u.usr_2fa_enabled) {
         return res.json({
@@ -94,7 +99,10 @@ post(router, '/login_2fa', async (req, res) => {
     }
 
     const r = await twofa.verifyCode(userId, code);
-    if (!r.ok) throw new HttpError(401, r.message);
+    if (!r.ok) {
+        log.warn(`código 2FA errado: utilizador ${userId} (IP ${req.ip})`);
+        throw new HttpError(401, r.message);
+    }
     res.json(sessionResponse(u));
 });
 

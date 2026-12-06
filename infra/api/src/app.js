@@ -10,7 +10,9 @@ const { isAllowedOrigin } = require('./lib/origins');
 function createApp() {
     const app = express();
     app.disable('x-powered-by');
-    app.set('trust proxy', true);
+    // req.ip = IP do cliente segundo o Nginx (1 salto). Antes era 'true': a API acreditava
+    // em qualquer X-Forwarded-For que o cliente inventasse.
+    app.set('trust proxy', 1);
 
     // 1. aceita os URLs antigos (/backend/api/...php)
     app.use((req, res, next) => {
