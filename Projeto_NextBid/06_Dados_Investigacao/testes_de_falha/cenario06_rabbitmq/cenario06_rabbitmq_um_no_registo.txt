@@ -1,0 +1,29 @@
+Cenário 06a: um nó do cluster RabbitMQ em baixo (rabbitmq1)
+Data: 2026-12-06, 18:07 (Europe/Lisbon). Docker Desktop 29.9.2, macOS.
+
+1) Antes: filas quorum com réplica nos 3 nós, líderes repartidos
+$ docker compose exec rabbitmq1 rabbitmqctl -q list_queues name type leader members
+name                type    leader            members
+notifications.dlq   quorum  rabbit@rabbitmq1  [rabbit@rabbitmq1, rabbit@rabbitmq3, rabbit@rabbitmq2]
+ia-fraude           quorum  rabbit@rabbitmq3  [rabbit@rabbitmq3, rabbit@rabbitmq2, rabbit@rabbitmq1]
+notifications       quorum  rabbit@rabbitmq2  [rabbit@rabbitmq2, rabbit@rabbitmq3, rabbit@rabbitmq1]
+amq.gen-itVp7PwG-…  classic rabbit@rabbitmq1  [rabbit@rabbitmq1]   (fila de tempo real da api1)
+amq.gen-Ppnh_gkS…   classic rabbit@rabbitmq2  [rabbit@rabbitmq2]   (fila de tempo real da api2)
+
+2) Falha
+$ docker compose kill rabbitmq1
+
+3) Quem estava ligado ao rabbitmq1 (api1, api1-realtime, worker1) passa para o rabbitmq2
+worker1 18:07:36.066Z WARN  RabbitMQ: read ECONNRESET
+worker1 18:07:36.068Z WARN  RabbitMQ indisponível (ligação a rabbitmq1 perdida); a tentar de novo em segundo plano
+worker1 18:07:36.323Z INFO  RabbitMQ ligado ao nó rabbitmq2 (worker1) (esteve em baixo 0 s)
+api1    18:07:36.066Z WARN  RabbitMQ: read ECONNRESET
+api1    18:07:36.068Z WARN  RabbitMQ indisponível (ligação a rabbitmq1 perdida); a tentar de novo em segundo plano
+api1    18:07:36.321Z INFO  RabbitMQ ligado ao nó rabbitmq2 (api1) (esteve em baixo 0 s)
+api1    18:07:36.322Z INFO  RabbitMQ ligado ao nó rabbitmq2 (api1-realtime) (esteve em baixo 0 s)
+
+Tempo até voltar a estar ligado: ~255 ms (18:07:36.066 -> 18:07:36.321).
+As filas quorum continuam com 2 de 3 réplicas (maioria), por isso não se perde nenhuma mensagem confirmada.
+
+4) Recuperação
+$ docker compose start rabbitmq1   (volta a entrar no cluster)

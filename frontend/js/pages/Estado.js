@@ -6,28 +6,19 @@
   const POLL_MS = 1500;
   const OUTBOX_ALERT = 50; // alerta no feed a partir de 50
 
-  const prev = { api: {}, pg: {}, redis: null, leader: null, rabbit: null, conns: null, outboxHigh: false };
+  const prev = { api: {}, pg: {}, rnodes: {}, leader: null, rabbit: null, conns: null, outboxHigh: false };
   const misses = {}, lastHealth = {};
   const dist = [];
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const st = (ok, txt) => `<span class="${ok === true ? 'up' : ok === false ? 'down' : 'warn'}">${txt}</span>`;
 
-  // mesmo cookie de afinidade do site
-  if (!/(?:^|; )nb_sticky=/.test(document.cookie)) {
-    const id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
-    document.cookie = `nb_sticky=${id}; path=/; max-age=31536000; SameSite=Lax`;
-  }
   const NOMES = { api1: 'Servidor 1', api2: 'Servidor 2' };
   let browserSrv; // undefined = ainda não verificado
   let homeSrv;    // servidor inicial deste browser
 
-  async function checkBrowserSrv() {
-    let inst = null;
-    try {
-      const r = await fetch('/api/health', { cache: 'no-store' });
-      inst = r.headers.get('x-instance');
-    } catch { inst = null; }
+  // servidor do WebSocket deste browser (os pedidos HTTP vão para as 2 APIs)
+  function setBrowserSrv(inst) {
     const box = $('#browser-srv');
     box.className = 'srv ' + (inst || 'none');
     box.textContent = inst ? `${NOMES[inst] || inst} (${inst})` : 'Sem servidor disponível';
@@ -100,8 +91,8 @@
       const h = health[n];
       if (!h) return `<tr><td>${n}</td><td>${st(false, 'DOWN')}</td><td colspan="7">—</td></tr>`;
       return `<tr><td>${n}</td><td>${st(true, 'UP')}</td><td>${esc(h.db_primary || '—')}</td><td>${h.db_timeline ?? '—'}</td>
-        <td>${st(h.db === 'up' ? true : h.db === 'read-only' ? null : false, h.db)}</td><td>${st(h.redis === 'up', h.redis)}</td>
-        <td>${h.rabbitmq ? st(h.rabbitmq === 'up', h.rabbitmq) : '—'}</td><td>${h.job_leader ? 'sim' : ''}</td><td>${uptime(h.uptime_s)}</td></tr>`;
+        <td>${st(h.db === 'up' ? true : h.db === 'read-only' ? null : false, h.db)}</td><td>${h.realtime ? st(h.realtime === 'up', h.realtime === 'up' ? 'RabbitMQ' : 'só local') : '—'}</td>
+        <td>${h.rabbitmq ? st(h.rabbitmq === 'up', h.rabbitmq === 'up' ? esc(h.rabbitmq_node || 'up') : h.rabbitmq) : '—'}</td><td>${h.job_leader ? 'sim' : ''}</td><td>${uptime(h.uptime_s)}</td></tr>`;
     }).join('');
   }
 
@@ -132,21 +123,31 @@
       : o.pending === 0 ? st(true, '0 por publicar')
       : st(o.pending > OUTBOX_ALERT ? false : null, `${o.pending} por publicar (o mais antigo há ${o.oldest_pending_s ?? 0} s)`);
     $('#broker').innerHTML = [
-      `<tr><td>Broker</td><td>${r?.up ? st(true, 'UP') : st(false, 'DOWN')} <span class="muted">${esc(r?.up ? `${r.node} · v${r.version}` : r?.reason || '')}</span></td></tr>`,
+      `<tr><td>Broker</td><td>${r?.up ? st(true, 'UP') : st(false, 'DOWN')} <span class="muted">${esc(r?.up ? `respondeu ${r.node} · v${r.version}` : r?.reason || '')}</span></td></tr>`,
       `<tr><td>Outbox (PostgreSQL)</td><td>${outbox}</td></tr>`,
       `<tr><td>Ligações das APIs</td><td>${APIS.map(n => `${n} ${conn(n)}`).join(' · ')}</td></tr>`,
       `<tr><td>Workers</td><td>${WORKERS.map(n => `${n} ${conn(n)}`).join(' · ')}</td></tr>`,
     ].join('');
     $('#queues').innerHTML = (r?.queues || []).map(q => {
       const backlog = q.ready > 0 && q.consumers === 0 ? false : q.ready > 0 ? null : true;
-      return `<tr><td>${esc(q.name)}</td><td>${esc(q.type)}</td><td class="num">${st(backlog, q.ready)}</td><td class="num">${q.unacked}</td>
+      const reps = q.replicas ? st(q.replicas.split('/')[0] === q.replicas.split('/')[1] ? true : null, q.replicas) : '—';
+      return `<tr><td>${esc(q.name)}</td><td>${esc(q.type)}</td><td>${esc(q.leader || '—')}</td><td>${reps}</td><td class="num">${st(backlog, q.ready)}</td><td class="num">${q.unacked}</td>
         <td class="num">${q.name.endsWith('.dlq') ? q.consumers : st(q.consumers > 0, q.consumers)}</td><td class="num">${q.in_rate}</td><td class="num">${q.out_rate}</td></tr>`;
-    }).join('') || `<tr><td colspan="7" class="muted">sem filas (RabbitMQ em baixo?)</td></tr>`;
+    }).join('') || `<tr><td colspan="9" class="muted">sem filas (RabbitMQ em baixo?)</td></tr>`;
   }
 
-  function renderRedis(cluster) {
-    const r = cluster?.redis;
-    $('#redis').innerHTML = `<tr><td>redis</td><td>${r ? st(r === 'up', r === 'up' ? 'UP' : 'DOWN') : st(null, 'sem dados')}</td></tr>`;
+  const RABBIT = ['rabbitmq1', 'rabbitmq2', 'rabbitmq3'];
+  function renderRabbitNodes(cluster) {
+    const r = cluster?.rabbitmq;
+    const nodes = {};
+    (r?.nodes || []).forEach(n => { nodes[n.name] = n; });
+    $('#rabbit-nodes').innerHTML = RABBIT.map(n => {
+      if (!cluster) return `<tr><td>${n}</td><td>${st(null, 'sem dados')}</td><td>—</td></tr>`;
+      if (!r?.up) return `<tr><td>${n}</td><td>${st(false, 'DOWN')}</td><td>—</td></tr>`;
+      const x = nodes[n];
+      const up = !!x?.running;
+      return `<tr><td>${n}</td><td>${st(up, up ? 'UP' : 'DOWN')}</td><td>${up ? x.connections : '—'}</td></tr>`;
+    }).join('');
   }
 
   function renderCommands(cluster) {
@@ -169,12 +170,12 @@
       '# Workers',
       'docker compose kill worker1 worker2',
       'docker compose start worker1 worker2',
-      '# RabbitMQ',
-      'docker compose kill rabbitmq',
-      'docker compose start rabbitmq',
-      '# Redis',
-      'docker compose kill redis',
-      'docker compose start redis',
+      '# RabbitMQ: um nó (o cluster continua)',
+      'docker compose kill rabbitmq1',
+      'docker compose start rabbitmq1',
+      '# RabbitMQ: o cluster todo (eventos ficam no outbox)',
+      'docker compose kill rabbitmq1 rabbitmq2 rabbitmq3',
+      'docker compose start rabbitmq1 rabbitmq2 rabbitmq3',
       '# Carga',
       'docker compose exec -T api1 node scripts/stress-bids.js https://nginx 8 300 20',
       'docker compose exec -T api1 node scripts/bench-hot-auction.js https://nginx 20 900 40 50',
@@ -186,7 +187,7 @@
     renderApis(health);
     renderPg(cluster);
     renderRabbit(cluster);
-    renderRedis(cluster);
+    renderRabbitNodes(cluster);
     renderCommands(cluster);
   }
 
@@ -208,8 +209,10 @@
       }
       prev.pg[x.node] = role;
     }
-    if (prev.redis !== null && prev.redis !== cluster.redis) event(`redis: ${cluster.redis === 'up' ? 'UP' : 'DOWN'}`);
-    prev.redis = cluster.redis;
+    for (const n of cluster.rabbitmq?.up ? cluster.rabbitmq.nodes || [] : []) {
+      if (prev.rnodes[n.name] !== undefined && prev.rnodes[n.name] !== n.running) event(`${n.name}: ${n.running ? 'UP' : 'DOWN'}`);
+      prev.rnodes[n.name] = n.running;
+    }
 
     const rabbitUp = !!cluster.rabbitmq?.up;
     if (prev.rabbit !== null && prev.rabbit !== rabbitUp) event(`rabbitmq: ${rabbitUp ? 'UP' : 'DOWN'}`);
@@ -230,8 +233,10 @@
   }
 
   // pedidos
-  async function getJson(url) {
-    const r = await fetch(url, { cache: 'no-store' });
+  // o /api/cluster é só para administradores: vai com o token da sessão do site
+  async function getJson(url, auth = false) {
+    const token = auth ? localStorage.getItem('token') : null;
+    const r = await fetch(url, { cache: 'no-store', headers: token ? { Authorization: `Bearer ${token}` } : {} });
     let j = null;
     try { j = await r.json(); } catch { j = null; }
     return { status: r.status, inst: r.headers.get('x-instance'), j };
@@ -240,7 +245,7 @@
   async function poll() {
     const res = await Promise.all([
       ...APIS.map(n => getJson(`/_inst/${n}/health`).catch(() => null)),
-      getJson('/api/cluster').catch(() => null),
+      getJson('/api/cluster', true).catch(() => null),
     ]);
     const health = {};
     APIS.forEach((n, i) => {
@@ -254,7 +259,9 @@
     if (cl && cl.inst) { dist.push(cl.inst); if (dist.length > 60) dist.shift(); }
     diff(health, cluster);
     render(health, cluster, !!cl);
-    $('#meta').textContent = `Atualizado às ${new Date().toLocaleTimeString('pt-PT')}`;
+    const semAcesso = cl && (cl.status === 401 || cl.status === 403);
+    $('#meta').textContent = `Atualizado às ${new Date().toLocaleTimeString('pt-PT')}` +
+      (semAcesso ? ' · Base de dados e RabbitMQ só visíveis com sessão de administrador (inicia sessão no site)' : '');
   }
 
   $('#btn-traffic').addEventListener('click', async () => {
@@ -272,10 +279,12 @@
     s.on('hello', h => {
       $('#ws').innerHTML = `<tr><td>Estado</td><td>${st(true, 'ligado')}</td></tr><tr><td>Instância</td><td>${esc(h.instance)}</td></tr>`;
       event(`websocket ligado a ${h.instance}`);
+      setBrowserSrv(h.instance);
     });
     s.on('disconnect', () => {
       $('#ws').innerHTML = `<tr><td>Estado</td><td>${st(false, 'desligado')}</td></tr>`;
       event('websocket desligado');
+      setBrowserSrv(null);
     });
     s.on('bid:new', e => event(`lance: leilão #${e.product_id}, ${e.amount} €, ${e.bidder_name}, via ${e.instance}`));
     s.on('auction:closed', e => event(`fecho: leilão #${e.product_id} (${e.status}), via ${e.instance}`));
@@ -283,8 +292,6 @@
 
   poll();
   setInterval(poll, POLL_MS);
-  checkBrowserSrv();
-  setInterval(checkBrowserSrv, POLL_MS);
   checkNginx();
   setInterval(checkNginx, POLL_MS);
 })();

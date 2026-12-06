@@ -5,6 +5,7 @@ const config = require('./config');
 const log = require('./lib/log');
 const { errorHandler } = require('./lib/http');
 const routes = require('./routes');
+const { isAllowedOrigin } = require('./lib/origins');
 
 function createApp() {
     const app = express();
@@ -24,9 +25,16 @@ function createApp() {
         next();
     });
 
-    // 3. CORS
+    // 3. CORS: só o próprio site (e as origens de CORS_ORIGINS); antes era '*'
     app.use((req, res, next) => {
-        res.set('Access-Control-Allow-Origin', '*');
+        const origin = req.get('Origin');
+        res.vary('Origin');
+        if (origin && !isAllowedOrigin(origin, req.get('Host'))) {
+            // sem cabeçalhos CORS: o browser bloqueia a resposta a esse site
+            if (req.method === 'OPTIONS') return res.sendStatus(403);
+            return next();
+        }
+        if (origin) res.set('Access-Control-Allow-Origin', origin);
         res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
         res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, Idempotency-Key');
         res.set('Access-Control-Max-Age', '86400');

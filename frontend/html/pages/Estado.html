@@ -10,7 +10,7 @@
   <h1>NextBid — Estado do sistema</h1>
   <p id="meta">—</p>
 
-  <h2>Servidor atual</h2>
+  <h2>Servidor do WebSocket deste browser <small>(os pedidos HTTP são repartidos pelas 2 APIs)</small></h2>
   <div id="browser-srv" class="srv">—</div>
 
   <h2>Entrada <small>(2 Nginx: se um cai, usa-se o outro)</small></h2>
@@ -21,7 +21,7 @@
 
   <h2>Servidores <small>(2 APIs Node.js + Express)</small></h2>
   <table>
-    <thead><tr><th>Servidor</th><th>Estado</th><th>BD principal</th><th>Timeline</th><th>BD</th><th>Redis</th><th>RabbitMQ</th><th>Líder</th><th>Uptime</th></tr></thead>
+    <thead><tr><th>Servidor</th><th>Estado</th><th>BD principal</th><th>Timeline</th><th>BD</th><th>Tempo real</th><th>RabbitMQ (nó)</th><th>Líder</th><th>Uptime</th></tr></thead>
     <tbody id="apis"></tbody>
   </table>
 
@@ -31,15 +31,20 @@
     <tbody id="pg"></tbody>
   </table>
 
+  <h2>Cluster RabbitMQ <small>(3 nós; as filas quorum precisam de 2 em 3)</small></h2>
+  <table>
+    <thead><tr><th>Nó</th><th>Estado</th><th>Ligações</th></tr></thead>
+    <tbody id="rabbit-nodes"></tbody>
+  </table>
+
   <h2>Assíncrono <small>(RabbitMQ + 2 workers: notificações e chat)</small></h2>
   <table><tbody id="broker"></tbody></table>
   <table>
-    <thead><tr><th>Fila</th><th>Tipo</th><th>Prontas</th><th>Por confirmar</th><th>Consumidores</th><th>Entrada/s</th><th>Processadas/s</th></tr></thead>
+    <thead><tr><th>Fila</th><th>Tipo</th><th>Líder</th><th>Réplicas</th><th>Prontas</th><th>Por confirmar</th><th>Consumidores</th><th>Entrada/s</th><th>Processadas/s</th></tr></thead>
     <tbody id="queues"></tbody>
   </table>
 
-  <h2>Tempo real <small>(Redis + WebSocket)</small></h2>
-  <table><tbody id="redis"></tbody></table>
+  <h2>Tempo real <small>(RabbitMQ, exchange nextbid.realtime + WebSocket)</small></h2>
   <table><tbody id="ws"><tr><td>Estado</td><td>—</td></tr></tbody></table>
 
   <h2>Eventos</h2>

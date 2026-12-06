@@ -13,11 +13,12 @@ x-api: &api
     JWT_SECRET: ${JWT_SECRET:?define JWT_SECRET no .env}
     # chave da cifra do segredo 2FA na BD (só as APIs precisam dela)
     DATA_ENC_KEY: ${DATA_ENC_KEY:?define DATA_ENC_KEY no .env (openssl rand -hex 32)}
-    REDIS_URL: redis://redis:6379
-    RABBITMQ_HOST: rabbitmq
+    # os 3 nós do cluster RabbitMQ (eventos dos lances e tempo real entre as APIs)
+    RABBITMQ_HOSTS: rabbitmq1,rabbitmq2,rabbitmq3
     RABBITMQ_USER: nextbid
     RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?define RABBITMQ_PASSWORD no .env}
     UPLOAD_DIR: /data/uploads
+    CORS_ORIGINS: ${CORS_ORIGINS:-}
     APP_TZ: Europe/Lisbon
     JOB_INTERVAL_MS: "5000"
     UV_THREADPOOL_SIZE: "16"
@@ -26,13 +27,16 @@ x-api: &api
     - uploads:/data/uploads
     - ./infra/seed-uploads:/seed-uploads
   networks: [ edge, data ]
-  depends_on:
+  depends_on: &rabbit-deps
     pg-primary:
       condition: service_healthy
-    redis:
-      condition: service_started
-    rabbitmq:
-      condition: service_started
+    # só no arranque: as filas quorum ficam logo com réplica nos 3 nós
+    rabbitmq1:
+      condition: service_healthy
+    rabbitmq2:
+      condition: service_healthy
+    rabbitmq3:
+      condition: service_healthy
 
 x-worker: &worker
   build: ./infra/api
@@ -46,18 +50,41 @@ x-worker: &worker
     DB_USER: nextbid
     DB_PASSWORD: ${DB_PASSWORD:?define DB_PASSWORD no .env}
     JWT_SECRET: ${JWT_SECRET:?define JWT_SECRET no .env}
-    REDIS_URL: redis://redis:6379
-    RABBITMQ_HOST: rabbitmq
+    # os 3 nós do cluster RabbitMQ (eventos dos lances e tempo real entre as APIs)
+    RABBITMQ_HOSTS: rabbitmq1,rabbitmq2,rabbitmq3
     RABBITMQ_USER: nextbid
     RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?define RABBITMQ_PASSWORD no .env}
     APP_TZ: Europe/Lisbon
     UV_THREADPOOL_SIZE: "16"
   networks: [ data ]
-  depends_on:
-    pg-primary:
-      condition: service_healthy
-    rabbitmq:
-      condition: service_started
+  depends_on: *rabbit-deps
+
+# Cluster RabbitMQ de 3 nós (rabbitmq1, rabbitmq2, rabbitmq3).
+# Formam o cluster sozinhos no arranque (infra/rabbitmq/nextbid.conf).
+# Para isso precisam todos do mesmo cookie Erlang, que vem do .env.
+x-rabbitmq: &rabbitmq
+  image: rabbitmq:4.1-management-alpine
+  restart: unless-stopped
+  environment:
+    RABBITMQ_DEFAULT_USER: nextbid
+    RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?define RABBITMQ_PASSWORD no .env}
+    NB_ERLANG_COOKIE: ${RABBITMQ_ERLANG_COOKIE:?define RABBITMQ_ERLANG_COOKIE no .env}
+  # escreve o cookie (só o dono o pode ler, senão o Erlang recusa-o) e arranca normalmente
+  entrypoint:
+    - sh
+    - -c
+    - |
+      printf '%s' "$$NB_ERLANG_COOKIE" > /var/lib/rabbitmq/.erlang.cookie
+      chown rabbitmq:rabbitmq /var/lib/rabbitmq/.erlang.cookie
+      chmod 400 /var/lib/rabbitmq/.erlang.cookie
+      exec docker-entrypoint.sh rabbitmq-server
+  healthcheck:
+    test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
+    interval: 5s
+    timeout: 5s
+    retries: 12
+    start_period: 20s
+  networks: [ data ]
 
 x-pg: &pg
   image: postgres:17-alpine
@@ -215,31 +242,36 @@ services:
       pg-primary:
         condition: service_healthy
 
-  redis:
-    image: redis:7.4-alpine
-    restart: unless-stopped
-    command: [ "redis-server", "--save", "", "--appendonly", "no" ]
-    networks: [ data ]
-
-  rabbitmq:
-    image: rabbitmq:4.1-management-alpine
-    hostname: rabbitmq
-    restart: unless-stopped
-    environment:
-      RABBITMQ_DEFAULT_USER: nextbid
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?define RABBITMQ_PASSWORD no .env}
+  # Cluster RabbitMQ. Consola de gestão: http://localhost:15672 (rabbitmq1),
+  # 15673 (rabbitmq2) e 15674 (rabbitmq3); qualquer uma mostra o cluster todo.
+  rabbitmq1:
+    <<: *rabbitmq
+    hostname: rabbitmq1
+    # o nome antigo "rabbitmq" continua a funcionar (versões anteriores da IA ligam a ele)
+    networks:
+      data:
+        aliases: [ rabbitmq ]
     volumes:
-      - rabbitmq-data:/var/lib/rabbitmq
+      - rabbitmq1-data:/var/lib/rabbitmq
       - ./infra/rabbitmq/nextbid.conf:/etc/rabbitmq/conf.d/20-nextbid.conf:ro
     ports:
       - "127.0.0.1:15672:15672"
-    healthcheck:
-      test: [ "CMD", "rabbitmq-diagnostics", "-q", "ping" ]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-      start_period: 20s
-    networks: [ data ]
+  rabbitmq2:
+    <<: *rabbitmq
+    hostname: rabbitmq2
+    volumes:
+      - rabbitmq2-data:/var/lib/rabbitmq
+      - ./infra/rabbitmq/nextbid.conf:/etc/rabbitmq/conf.d/20-nextbid.conf:ro
+    ports:
+      - "127.0.0.1:15673:15672"
+  rabbitmq3:
+    <<: *rabbitmq
+    hostname: rabbitmq3
+    volumes:
+      - rabbitmq3-data:/var/lib/rabbitmq
+      - ./infra/rabbitmq/nextbid.conf:/etc/rabbitmq/conf.d/20-nextbid.conf:ro
+    ports:
+      - "127.0.0.1:15674:15672"
 
 networks:
   edge:
@@ -250,4 +282,6 @@ volumes:
   pg-replica1-data:
   pg-replica2-data:
   uploads:
-  rabbitmq-data:
+  rabbitmq1-data:
+  rabbitmq2-data:
+  rabbitmq3-data:

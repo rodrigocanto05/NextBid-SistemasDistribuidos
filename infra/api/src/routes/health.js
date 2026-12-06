@@ -1,12 +1,14 @@
 // /api/health e /api/cluster (healthcheck do Docker e página /estado)
 const express = require('express');
 const db = require('../db/pool');
-const redis = require('../lib/redis');
+const realtime = require('../realtime/socket');
 const jobs = require('../jobs');
 const publisher = require('../messaging/publisher');
 const outbox = require('../messaging/outbox');
 const { brokerStatus } = require('../messaging/status');
 const config = require('../config');
+const { requireAuth } = require('../lib/auth');
+const { HttpError } = require('../lib/http');
 
 const router = express.Router();
 
@@ -34,22 +36,27 @@ router.get('/health', async (req, res) => {
         db: dbState,
         db_primary: primary ? `${primary.host}:${primary.port}` : null,
         db_timeline: primary ? primary.timeline : null,
-        redis: redis.isReady() ? 'up' : 'down',
         rabbitmq: publisher.isReady() ? 'up' : 'down',
+        rabbitmq_node: publisher.node,
+        // eventos entre as APIs (exchange nextbid.realtime)
+        realtime: realtime.isReady() ? 'up' : 'down',
         job_leader: jobs.isLeader(),
         uptime_s: Math.round(process.uptime()),
     });
 });
 
+// só administradores: mostra a topologia interna (nós da BD, filas, ligações)
+const requireAdmin = (req, res, next) =>
+    next(req.user && req.user.role === 'admin' ? undefined : new HttpError(403, 'Apenas administradores.'));
+
 // estado do sistema para a página /estado (BD, RabbitMQ, outbox)
-router.get('/cluster', async (req, res) => {
+router.get('/cluster', requireAuth, requireAdmin, async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const [nodes, broker, pending] = await Promise.all([db.cluster(), brokerStatus(), outbox.stats().catch(() => null)]);
     res.json({
         status: 'success',
         instance: config.instanceId,
         api_primary: db.status(),
-        redis: redis.isReady() ? 'up' : 'down',
         nodes,
         rabbitmq: broker,
         outbox: pending,

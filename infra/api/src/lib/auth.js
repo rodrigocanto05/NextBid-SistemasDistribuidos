@@ -7,12 +7,15 @@ const config = require('../config');
 const db = require('../db/pool');
 const { HttpError } = require('./http');
 
+// só aceita tokens assinados com HMAC-SHA256 (o algoritmo com que os emitimos)
+const VERIFY_OPTS = { algorithms: ['HS256'] };
+
 function signToken(user) {
     const jti = crypto.randomBytes(16).toString('hex');
     const token = jwt.sign(
         { sub: String(user.usr_id), role: user.usr_role, tv: user.usr_token_version, jti },
         config.jwt.secret,
-        { expiresIn: config.jwt.expiresIn },
+        { algorithm: 'HS256', expiresIn: config.jwt.expiresIn },
     );
     const { exp } = jwt.decode(token);
     return { token, expiresAt: new Date(exp * 1000) };
@@ -26,14 +29,14 @@ function signChallenge(user) {
     return jwt.sign(
         { sub: String(user.usr_id), tv: user.usr_token_version, typ: '2fa' },
         config.jwt.secret,
-        { expiresIn: CHALLENGE_TTL },
+        { algorithm: 'HS256', expiresIn: CHALLENGE_TTL },
     );
 }
 
 // Devolve { userId, tv } de um desafio válido, ou lança 401.
 function verifyChallenge(challenge) {
     try {
-        const p = jwt.verify(String(challenge || ''), config.jwt.secret);
+        const p = jwt.verify(String(challenge || ''), config.jwt.secret, VERIFY_OPTS);
         if (p.typ !== '2fa') throw new Error('não é um desafio 2FA');
         return { userId: Number(p.sub), tv: p.tv };
     } catch {
@@ -53,7 +56,7 @@ async function authenticate(req) {
 
     let payload;
     try {
-        payload = jwt.verify(token, config.jwt.secret);
+        payload = jwt.verify(token, config.jwt.secret, VERIFY_OPTS);
     } catch (err) {
         if (err.name === 'TokenExpiredError') {
             throw new HttpError(401, 'Sessão expirada. Inicia sessão novamente.');

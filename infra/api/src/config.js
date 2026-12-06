@@ -6,6 +6,14 @@ function required(name) {
     return v;
 }
 
+// segredo do JWT: com menos de 32 caracteres pode ser adivinhado por força bruta
+function jwtSecret() {
+    if (process.env.NODE_ENV === 'test') return 'test-secret';
+    const s = required('JWT_SECRET');
+    if (s.length < 32) throw new Error('JWT_SECRET tem de ter pelo menos 32 caracteres (gerar com: openssl rand -hex 32)');
+    return s;
+}
+
 function list(value) {
     return String(value || '')
         .split(',')
@@ -15,7 +23,8 @@ function list(value) {
 
 const num = (name, def) => Number(process.env[name] || def);
 
-const rabbitHost = process.env.RABBITMQ_HOST || '';
+// nós do cluster RabbitMQ: RABBITMQ_HOSTS=rabbitmq1,rabbitmq2,rabbitmq3 (RABBITMQ_HOST ainda funciona)
+const rabbitHosts = list(process.env.RABBITMQ_HOSTS || process.env.RABBITMQ_HOST || '');
 const rabbitUser = process.env.RABBITMQ_USER || 'nextbid';
 const rabbitPass = process.env.RABBITMQ_PASSWORD || '';
 const enc = encodeURIComponent;
@@ -23,6 +32,9 @@ const enc = encodeURIComponent;
 module.exports = {
     instanceId: process.env.INSTANCE_ID || require('os').hostname(),
     port: num('PORT', 3000),
+
+    // origens extra que podem usar a API a partir de outro site (o próprio site já é aceite)
+    corsOrigins: list(process.env.CORS_ORIGINS || ''),
 
     db: {
         // os 3 nós do PostgreSQL
@@ -34,16 +46,15 @@ module.exports = {
         poolSize: num('DB_POOL_SIZE', 10),
     },
 
-    // Redis para o Socket.IO entre as APIs
-    redisUrl: process.env.REDIS_URL || '',
-
-    // RabbitMQ para os eventos dos lances
+    // RabbitMQ (cluster de 3 nós): eventos dos lances e tempo real entre as APIs
     rabbitmq: {
-        enabled: !!rabbitHost,
-        // encode por causa de caracteres especiais na password
-        url: rabbitHost ? `amqp://${enc(rabbitUser)}:${enc(rabbitPass)}@${rabbitHost}:${num('RABBITMQ_PORT', 5672)}?heartbeat=10` : '',
-        // API de gestão (estado das filas na página /estado)
-        managementUrl: rabbitHost ? `http://${rabbitHost}:${num('RABBITMQ_MGMT_PORT', 15672)}` : '',
+        enabled: rabbitHosts.length > 0,
+        hosts: rabbitHosts,
+        // um URL por nó; o cliente passa ao seguinte quando um falha
+        // (encode por causa de caracteres especiais na password)
+        urls: rabbitHosts.map(h => `amqp://${enc(rabbitUser)}:${enc(rabbitPass)}@${h}:${num('RABBITMQ_PORT', 5672)}?heartbeat=10`),
+        // API de gestão de cada nó (estado do cluster e das filas na página /estado)
+        managementUrls: rabbitHosts.map(h => `http://${h}:${num('RABBITMQ_MGMT_PORT', 15672)}`),
         user: rabbitUser,
         password: rabbitPass,
         // mensagens por worker de cada vez
@@ -51,7 +62,7 @@ module.exports = {
     },
 
     jwt: {
-        secret: process.env.NODE_ENV === 'test' ? 'test-secret' : required('JWT_SECRET'),
+        secret: jwtSecret(),
         expiresIn: process.env.JWT_EXPIRES_IN || '7d',
     },
 
