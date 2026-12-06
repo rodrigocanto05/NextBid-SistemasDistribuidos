@@ -24,11 +24,16 @@ async function register({ name, email, password, gender, birthdate, bio, locatio
 }
 
 // devolve o utilizador se o email e a password estiverem certos
+// hash de uma password que ninguém tem: serve só para gastar o mesmo tempo
+const DUMMY_HASH = bcrypt.hashSync('nextbid-utilizador-inexistente', BCRYPT_ROUNDS);
+
 async function verifyCredentials(email, password) {
     const { rows } = await db.read('select * from users where lower(usr_email) = lower($1)', [email]);
     const u = rows[0];
-    if (!u || !(await bcrypt.compare(password, u.usr_password))) return null;
-    return u;
+    // corre sempre o bcrypt: se o email não existir a resposta demora o mesmo,
+    // por isso não dá para descobrir que emails têm conta pelo tempo de resposta
+    const ok = await bcrypt.compare(password, u ? u.usr_password : DUMMY_HASH);
+    return u && ok ? u : null;
 }
 
 // utilizador completo (login com 2FA)
