@@ -233,8 +233,10 @@
   }
 
   // pedidos
-  async function getJson(url) {
-    const r = await fetch(url, { cache: 'no-store' });
+  // o /api/cluster é só para administradores: vai com o token da sessão do site
+  async function getJson(url, auth = false) {
+    const token = auth ? localStorage.getItem('token') : null;
+    const r = await fetch(url, { cache: 'no-store', headers: token ? { Authorization: `Bearer ${token}` } : {} });
     let j = null;
     try { j = await r.json(); } catch { j = null; }
     return { status: r.status, inst: r.headers.get('x-instance'), j };
@@ -243,7 +245,7 @@
   async function poll() {
     const res = await Promise.all([
       ...APIS.map(n => getJson(`/_inst/${n}/health`).catch(() => null)),
-      getJson('/api/cluster').catch(() => null),
+      getJson('/api/cluster', true).catch(() => null),
     ]);
     const health = {};
     APIS.forEach((n, i) => {
@@ -257,7 +259,9 @@
     if (cl && cl.inst) { dist.push(cl.inst); if (dist.length > 60) dist.shift(); }
     diff(health, cluster);
     render(health, cluster, !!cl);
-    $('#meta').textContent = `Atualizado às ${new Date().toLocaleTimeString('pt-PT')}`;
+    const semAcesso = cl && (cl.status === 401 || cl.status === 403);
+    $('#meta').textContent = `Atualizado às ${new Date().toLocaleTimeString('pt-PT')}` +
+      (semAcesso ? ' · Base de dados e RabbitMQ só visíveis com sessão de administrador (inicia sessão no site)' : '');
   }
 
   $('#btn-traffic').addEventListener('click', async () => {

@@ -7,6 +7,8 @@ const publisher = require('../messaging/publisher');
 const outbox = require('../messaging/outbox');
 const { brokerStatus } = require('../messaging/status');
 const config = require('../config');
+const { requireAuth } = require('../lib/auth');
+const { HttpError } = require('../lib/http');
 
 const router = express.Router();
 
@@ -43,8 +45,12 @@ router.get('/health', async (req, res) => {
     });
 });
 
+// só administradores: mostra a topologia interna (nós da BD, filas, ligações)
+const requireAdmin = (req, res, next) =>
+    next(req.user && req.user.role === 'admin' ? undefined : new HttpError(403, 'Apenas administradores.'));
+
 // estado do sistema para a página /estado (BD, RabbitMQ, outbox)
-router.get('/cluster', async (req, res) => {
+router.get('/cluster', requireAuth, requireAdmin, async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const [nodes, broker, pending] = await Promise.all([db.cluster(), brokerStatus(), outbox.stats().catch(() => null)]);
     res.json({
