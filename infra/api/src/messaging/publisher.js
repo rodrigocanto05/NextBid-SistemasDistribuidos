@@ -5,7 +5,7 @@ const { RabbitClient } = require('./rabbit');
 const { assertTopology } = require('./topology');
 
 module.exports = new RabbitClient({
-    url: config.rabbitmq.url,
+    urls: config.rabbitmq.urls,
     name: config.instanceId,
     confirm: true,
     topology: assertTopology,
