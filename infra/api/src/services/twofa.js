@@ -130,4 +130,33 @@ async function cifrarSegredosAntigos() {
     return rows.length;
 }
 
-module.exports = { status, setup, verifyCode, enable, disable, cifrarSegredosAntigos };
+// No arranque: um segredo cifrado com a chave que esteve publicada no .env.example está exposto
+// (quem tiver a BD gera os códigos). A 2FA desse utilizador é desativada e ele recebe um aviso
+// para a configurar de novo; o novo segredo já fica cifrado com a DATA_ENC_KEY desta instalação.
+async function anularSegredosExpostos() {
+    const { rows } = await db.write("select usr_id, usr_2fa_secret from users where usr_2fa_secret like 'v1:%'");
+    let n = 0;
+    for (const r of rows) {
+        if (!cifra.cifradoComChavePublicada(r.usr_2fa_secret, contexto(r.usr_id))) continue;
+        const anulado = await db.tx(async c => {
+            const { rowCount } = await c.query(
+                `update users set usr_2fa_enabled = false, usr_2fa_secret = null, usr_2fa_last_step = 0,
+                        usr_2fa_failures = 0, usr_2fa_locked_until = null
+                  where usr_id = $1 and usr_2fa_secret = $2`,
+                [r.usr_id, r.usr_2fa_secret],
+            );
+            if (rowCount) {
+                await c.query('insert into notifications (not_usr_id, not_message, not_type) values ($1, $2, $3)', [
+                    r.usr_id,
+                    'A tua autenticação de dois fatores foi desativada por segurança. Ativa-a de novo no teu perfil.',
+                    'security',
+                ]);
+            }
+            return rowCount > 0;
+        });
+        if (anulado) n++;
+    }
+    return n;
+}
+
+module.exports = { status, setup, verifyCode, enable, disable, cifrarSegredosAntigos, anularSegredosExpostos };

@@ -112,8 +112,11 @@ sem aviso, e o tráfego entre o túnel e o Nginx também vai em HTTPS.
   bloqueiam a verificação durante 15 minutos. Para desativar, é preciso a password e um código.
 - **Segredo do 2FA cifrado na base de dados** (AES-256-GCM). A chave é a `DATA_ENC_KEY` do `.env`
   e nunca vai para a base de dados: quem ler a tabela `users` não consegue gerar os códigos.
-  Num `.env` antigo é preciso acrescentar a chave (ver `.env.example`); para gerar uma nova:
-  `openssl rand -hex 32`. Os segredos guardados antes da cifra são cifrados quando a API arranca.
+  Cada instalação gera a sua (`openssl rand -hex 32`, ou o `arrancar.sh` faz isso sozinho); a API
+  recusa arrancar com o valor de exemplo. Os segredos guardados antes da cifra são cifrados quando
+  a API arranca. A chave que esteve no `.env.example` até ao commit `fb0471d` continua no histórico
+  do Git e por isso é pública: a API recusa-a e, ao arrancar, desativa a 2FA das contas cujo segredo
+  foi cifrado com ela (cada uma recebe um aviso para a ativar de novo).
 
 Base de dados criada antes destas alterações (volumes já existentes): aplicar a migração do 2FA no
 nó principal (normalmente o `pg-primary`; ver a página `/estado`):

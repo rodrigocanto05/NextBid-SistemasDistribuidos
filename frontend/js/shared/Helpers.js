@@ -126,6 +126,7 @@ NB.iconForNotifType = function (type) {
         case 'auction_payment_failed':  return '✕';
         case 'favorite_bid':            return '🔔';
         case 'favorite_ending':         return '⏰';
+        case 'security':                return '🔒';
         default:                        return '✦';
     }
 };

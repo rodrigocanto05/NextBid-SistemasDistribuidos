@@ -19,12 +19,17 @@ const server = http.createServer(createApp());
 realtime.init(server); // Socket.IO, eventos entre APIs pelo RabbitMQ
 
 db.start(); // ligação ao PostgreSQL
-// verifica as migrações e cifra os segredos 2FA que ainda estejam em claro
+// verifica as migrações, anula os segredos 2FA expostos e cifra os que ainda estejam em claro
 schema
     .check()
-    .then(ok => ok && twofa.cifrarSegredosAntigos())
-    .then(n => n && log.info(`2FA: ${n} segredo(s) antigo(s) cifrado(s)`))
-    .catch(e => log.warn(`2FA: não foi possível cifrar os segredos antigos (${e.message})`));
+    .then(async ok => {
+        if (!ok) return;
+        const expostos = await twofa.anularSegredosExpostos();
+        if (expostos) log.warn(`2FA: desativada em ${expostos} conta(s) com o segredo cifrado pela chave publicada`);
+        const n = await twofa.cifrarSegredosAntigos();
+        if (n) log.info(`2FA: ${n} segredo(s) antigo(s) cifrado(s)`);
+    })
+    .catch(e => log.warn(`2FA: verificação dos segredos no arranque falhou (${e.message})`));
 
 // tira a password pública (nextbid123) às contas de administrador dos dados de teste.
 // Repete enquanto não houver BD principal (ex.: arranque durante um failover). Até lá o

@@ -54,6 +54,13 @@ if ! grep -q '^RABBITMQ_ERLANG_COOKIE=' .env; then
     printf '\n# cookie Erlang do cluster RabbitMQ\nRABBITMQ_ERLANG_COOKIE=%s\n' "$(aleatorio 32)" >> .env
     echo "acrescentado RABBITMQ_ERLANG_COOKIE ao .env"
 fi
+# chave da cifra do 2FA: em falta, de exemplo ou a que esteve publicada no .env.example
+CHAVE_PUBLICADA=4d7f2a9c0e6b13f58a2d47c9e1b0f6a3c8d25e7b9f04a1c63e8d5b2f7a90c1e4
+if ! grep -Eq '^DATA_ENC_KEY=[0-9a-fA-F]{64}$' .env || grep -qi "^DATA_ENC_KEY=$CHAVE_PUBLICADA" .env; then
+    sed -i.bak '/^DATA_ENC_KEY=/d' .env && rm -f .env.bak
+    printf '\n# chave da cifra do segredo 2FA\nDATA_ENC_KEY=%s\n' "$(aleatorio 32)" >> .env
+    echo "DATA_ENC_KEY nova no .env (quem tinha 2FA ativa tem de a configurar outra vez)"
+fi
 if ! grep -q '^ADMIN_PASSWORD=' .env || grep -q '^ADMIN_PASSWORD=muda-' .env; then
     sed -i.bak '/^ADMIN_PASSWORD=/d' .env && rm -f .env.bak
     printf '\n# password das contas de administrador\nADMIN_PASSWORD=%s\n' "$(aleatorio 12)" >> .env

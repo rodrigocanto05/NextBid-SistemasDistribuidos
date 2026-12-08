@@ -25,7 +25,8 @@
 | Texto malicioso nos nomes (XSS) no painel da IA | O painel escapa todo o texto que vem da base de dados antes de o mostrar. | `ia-fraude/servico/painel.py` |
 | Um componente comprometido | Privilégio mínimo: a API usa um utilizador da base de dados que só lê e escreve dados (não cria nem apaga tabelas); a IA usa outro que só lê as colunas de que precisa. A consola do RabbitMQ só abre no próprio computador e a base de dados não tem portas abertas para fora do Docker. | `infra/postgres/init/03_grants.sh`, migração `003` |
 | Pedido de lance repetido | Cada lance leva uma `Idempotency-Key`; repetir o pedido não cria outro lance. | `services/bids.js` |
-| Passwords e chaves no GitHub | Ficam no `.env`, que não vai para o repositório. No GitHub só está o `.env.example`. | `.gitignore` |
+| Passwords e chaves no GitHub | Ficam no `.env`, que não vai para o repositório. No GitHub só está o `.env.example`, com valores que a API recusa (`muda-…`). | `.gitignore`, `lib/cifra.js`, `services/admins.js` |
+| Chave da cifra que ficou publicada (o `.env.example` trouxe uma `DATA_ENC_KEY` verdadeira até ao commit `fb0471d`, e o histórico do Git não se apaga) | A API recusa essa chave. No arranque, a 2FA cujo segredo foi cifrado com ela é desativada e o utilizador recebe um aviso para a configurar de novo. | `lib/cifra.js`, `services/twofa.js` |
 
 ## 3. Que dados ciframos
 
@@ -47,6 +48,8 @@
 | Token com a assinatura alterada | "Token inválido." |
 | Utilizador normal numa rota de administrador | 403, "Apenas administradores." |
 | Login de um administrador dos dados de teste com `nextbid123` | 401; entra com a `ADMIN_PASSWORD` do `.env` |
+| Arrancar a API com a `DATA_ENC_KEY` de exemplo ou com a chave que esteve publicada | A API não arranca e explica como gerar uma chave |
+| Conta com a 2FA cifrada pela chave publicada, ao arrancar com uma chave nova | 2FA desativada, aviso nas notificações; o login volta a pedir só a password até a 2FA ser ativada de novo |
 | Login com `' or '1'='1` no email e na password | "Credenciais inválidas." |
 | Pedir `.php` e `.js` na pasta de uploads | 403 |
 | Abrir o site em HTTP | Redirecionado para HTTPS (301) |
@@ -58,5 +61,5 @@
 
 * O certificado em `localhost` é autoassinado: o browser mostra um aviso até se confiar nele. No link público o certificado é o da Cloudflare.
 * O token fica no `localStorage` do browser. Se houvesse uma falha de XSS no site, o token podia ser lido. Um cookie `HttpOnly` evitava isso, mas obrigava a mudar a autenticação toda.
-* A chave da cifra está no `.env`. Num servidor real devia estar num gestor de segredos e ser trocada de vez em quando.
+* A chave da cifra está no `.env`. Num servidor real devia estar num gestor de segredos e ser trocada de vez em quando. Trocá-la obriga quem tem 2FA a configurá-la outra vez (não há rotação com duas chaves).
 * Os emails e os saldos não estão cifrados na base de dados (ver secção 3).
