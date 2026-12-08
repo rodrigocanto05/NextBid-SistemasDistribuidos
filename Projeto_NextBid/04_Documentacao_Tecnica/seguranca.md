@@ -25,8 +25,10 @@
 | Utilizador normal a usar funções de administrador | O papel é verificado no servidor em cada pedido (não basta esconder o botão). O painel da IA também só aceita administradores. | `lib/auth.js`, `ia-fraude/servico/painel.py` |
 | Texto malicioso nos nomes (XSS) no painel da IA | O painel escapa todo o texto que vem da base de dados antes de o mostrar. | `ia-fraude/servico/painel.py` |
 | Um componente comprometido | Privilégio mínimo: a API usa um utilizador da base de dados que só lê e escreve dados (não cria nem apaga tabelas); a IA usa outro que só lê as colunas de que precisa. A consola do RabbitMQ só abre no próprio computador e a base de dados não tem portas abertas para fora do Docker. | `infra/postgres/init/03_grants.sh`, migração `003` |
+| Vulnerabilidades conhecidas nas imagens Docker | Versões suportadas (Nginx 1.30, Node 24, Alpine 3.25, cloudflared 2026.12.0). Nginx, PostgreSQL, RabbitMQ e API são construídos sobre a imagem oficial com `apk upgrade`, e o `musl` e o `busybox` vêm do Alpine estável mais recente (as imagens oficiais ainda usam um Alpine sem essas correções). A API sai sem npm, npx, corepack e yarn, que não usa. O PostgreSQL troca o `gosu` (em Go) pelo `su-exec` (em C) e é achatado numa só camada, para o `gosu` antigo não ficar dentro da imagem. O `arrancar.sh` reconstrói com `--pull`. | `infra/*/Dockerfile`, `docker-compose.yml`, `arrancar.sh` |
 | Pedido de lance repetido | Cada lance leva uma `Idempotency-Key`; repetir o pedido não cria outro lance. | `services/bids.js` |
-| Passwords e chaves no GitHub | Ficam no `.env`, que não vai para o repositório. No GitHub só está o `.env.example`, com valores que a API recusa (`muda-…`). | `.gitignore`, `lib/cifra.js`, `services/admins.js` |
+| Passwords e chaves no GitHub | Ficam no `.env`, que não vai para o repositório. No GitHub só está o `.env.example`, com valores `muda-…` que a API recusa (`JWT_SECRET`, `DATA_ENC_KEY`, `ADMIN_PASSWORD`) e que o `arrancar.sh` troca por valores aleatórios. | `.gitignore`, `config.js`, `lib/cifra.js`, `services/admins.js`, `arrancar.sh` |
+| Instalação antiga a arrancar com segredos de exemplo, ou com passwords na BD diferentes das do `.env` | O `arrancar.sh` gera os segredos em falta, acerta as passwords guardadas no PostgreSQL e no RabbitMQ com as do `.env` e aplica as migrações em falta. O `docker compose` recusa arrancar sem `IA_DB_PASSWORD` (antes usava um valor de exemplo sem avisar). | `arrancar.sh`, `infra/postgres/sincronizar-passwords.sh`, `docker-compose.yml` |
 | Chave da cifra que ficou publicada (o `.env.example` trouxe uma `DATA_ENC_KEY` verdadeira até ao commit `fb0471d`, e o histórico do Git não se apaga) | A API recusa essa chave. No arranque, a 2FA cujo segredo foi cifrado com ela é desativada e o utilizador recebe um aviso para a configurar de novo. | `lib/cifra.js`, `services/twofa.js` |
 
 ## 3. Que dados ciframos
@@ -51,6 +53,7 @@
 | Login de um administrador dos dados de teste com `nextbid123` | 401; entra com a `ADMIN_PASSWORD` do `.env` |
 | 30 logins seguidos na porta 8080, cada um com um `CF-Connecting-IP` inventado diferente | Antes: nenhum 429 e o IP inventado aparecia nos registos. Agora: 429 como sem o cabeçalho, e o registo mostra o IP da ligação |
 | Pedido em `localhost` com um `CF-Connecting-IP` inventado | Antes: o browser recebia HSTS de um ano para `localhost`. Agora: sem HSTS |
+| Docker Scout às imagens em uso (críticas / altas) | Antes: Nginx 34/101, PostgreSQL 5/52, cloudflared 11/39, RabbitMQ 1/10, API 1/32, Alpine 1/1. Depois: 0/0 em todas, exceto o cloudflared 0/1, que é um falso positivo (ver limitações) |
 | Arrancar a API com a `DATA_ENC_KEY` de exemplo ou com a chave que esteve publicada | A API não arranca e explica como gerar uma chave |
 | Conta com a 2FA cifrada pela chave publicada, ao arrancar com uma chave nova | 2FA desativada, aviso nas notificações; o login volta a pedir só a password até a 2FA ser ativada de novo |
 | Login com `' or '1'='1` no email e na password | "Credenciais inválidas." |
@@ -66,3 +69,5 @@
 * O token fica no `localStorage` do browser. Se houvesse uma falha de XSS no site, o token podia ser lido. Um cookie `HttpOnly` evitava isso, mas obrigava a mudar a autenticação toda.
 * A chave da cifra está no `.env`. Num servidor real devia estar num gestor de segredos e ser trocada de vez em quando. Trocá-la obriga quem tem 2FA a configurá-la outra vez (não há rotação com duas chaves).
 * Os emails e os saldos não estão cifrados na base de dados (ver secção 3).
+* Docker Scout: o cloudflared 2026.12.0 aparece com 1 alta (CVE-2020-24356, "afeta versões < 2020.8.1"). É um falso positivo: o Scout lê a versão do módulo Go como `0.0.0-…` e não como 2026.12.0. Ficam ainda 1 baixa no PostgreSQL e no Nginx (`libxml2`, CVE-2025-8732) e nenhuma correção publicada pelo Alpine.
+* As linhas que vão buscar o `musl` e o `busybox` ao Alpine estável mais recente misturam versões do Alpine dentro da mesma imagem. Funciona (o `musl` mantém a compatibilidade e o `testar.sh` passa todo), mas deixa de ser preciso quando as imagens oficiais mudarem de versão do Alpine, e nessa altura não altera nada.

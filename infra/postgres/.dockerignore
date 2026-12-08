@@ -1,0 +1,3 @@
+# só o Dockerfile (os scripts entram por volume, não na imagem)
+*
+!Dockerfile

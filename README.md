@@ -54,15 +54,34 @@ Mecanismos principais:
 
 ## Como pôr a correr
 
-Requisitos: [Docker Desktop](https://www.docker.com/products/docker-desktop/) (macOS, Windows ou Linux).
+Requisitos: [Docker Desktop](https://www.docker.com/products/docker-desktop/) (macOS, Windows ou Linux)
+e um terminal bash (no Windows, o Git Bash que vem com o Git).
 
 ```bash
 git clone https://github.com/rodrigocanto05/NextBid-SistemasDistribuidos.git
 cd NextBid-SistemasDistribuidos
-cp .env.example .env          # trocar pelo menos ADMIN_PASSWORD (a API recusa o valor de exemplo)
-docker compose up -d --build  # a primeira vez demora alguns minutos
-docker compose ps             # esperar ~1 min: tudo "Up" / "healthy"
+bash arrancar.sh              # a primeira vez demora alguns minutos
+bash testar.sh                # verifica contentores, cluster, segurança e faz o smoke test
 ```
+
+O `arrancar.sh` serve para instalar e para atualizar (depois de um `git pull`), e pode correr-se as
+vezes que for preciso sem apagar dados:
+
+1. cria o `.env` se não existir e gera valores aleatórios para os segredos que faltem ou que ainda
+   tenham o valor de exemplo (`muda-…`); os que já tens ficam como estão;
+2. arranca o PostgreSQL e o RabbitMQ e acerta as passwords guardadas neles com as do `.env`
+   (`infra/postgres/sincronizar-passwords.sh`), porque a base de dados só lê o `.env` quando é criada;
+3. aplica as migrações que faltem no nó principal (`infra/postgres/migrate.sh`);
+4. arranca o resto e espera que as 2 APIs fiquem prontas.
+
+`bash arrancar.sh --publico` arranca também o Cloudflare Tunnel e mostra o link público.
+
+Imagens: o Nginx, o PostgreSQL, o RabbitMQ e a API são construídos localmente a partir das imagens
+oficiais (`infra/*/Dockerfile`), com `apk upgrade` para as correções de segurança do Alpine. O
+`arrancar.sh` vai buscar as imagens base mais recentes de cada vez (`docker compose build --pull`);
+para forçar tudo de novo: `docker compose build --pull --no-cache`.
+Sem o script: `cp .env.example .env`, trocar todos os valores `muda-…` e `docker compose up -d --build`
+(numa base de dados que já existe, correr também os passos 2 e 3 à mão).
 
 | Endereço | O quê |
 |---|---|
@@ -81,10 +100,9 @@ pedem uma destas contas.
 
 Parar: `docker compose down` (os dados ficam guardados).
 
-Quem já tinha o NextBid a correr antes do cluster RabbitMQ: acrescentar `RABBITMQ_ERLANG_COOKIE`
-ao `.env` (ver `.env.example`), fazer `docker compose down --remove-orphans` e depois
-`docker compose up -d --build`. O volume antigo `rabbitmq-data` pode ser apagado; os eventos
-por publicar estão no outbox, no PostgreSQL.
+Atualizar uma instalação antiga (por exemplo, de antes do cluster RabbitMQ): `git pull` e
+`bash arrancar.sh`. O volume antigo `rabbitmq-data` pode ser apagado; os eventos por publicar estão
+no outbox, no PostgreSQL.
 Apagar tudo e recriar a base de dados do zero: `docker compose down -v`.
 
 ### HTTPS

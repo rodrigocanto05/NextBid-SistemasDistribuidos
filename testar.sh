@@ -56,11 +56,12 @@ verifica "cabeçalhos de segurança (nosniff)" "curl -sk -D - -o /dev/null $URL/
 verifica "login errado recusado (401)" \
     "curl -sk -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{\"email\":\"ninguem@nextbid.pt\",\"password\":\"errada\"}' $URL/api/auth/login | grep -q 401"
 
-# um CF-Connecting-IP inventado na porta 8080 não muda o IP do cliente
-codigos=$(for i in $(seq 1 20); do
+# um CF-Connecting-IP inventado na porta 8080 não muda o IP do cliente.
+# 30 pedidos em paralelo: em série, um curl no Windows demora tanto que nunca passava dos 5 por segundo.
+codigos=$(for i in $(seq 1 30); do
     curl -sk -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -H "CF-Connecting-IP: 198.51.100.$i" \
-        -d '{"email":"ninguem@nextbid.pt","password":"errada"}' $URL/api/auth/login
-done)
+        -d '{"email":"ninguem@nextbid.pt","password":"errada"}' $URL/api/auth/login &
+done; wait)
 echo "$codigos" | grep -q 429 && ok "IP inventado (CF-Connecting-IP) não escapa ao limite de logins" \
                               || erro "IP inventado (CF-Connecting-IP) escapa ao limite de logins"
 verifica "sem HSTS em localhost, mesmo com CF-Connecting-IP inventado" \

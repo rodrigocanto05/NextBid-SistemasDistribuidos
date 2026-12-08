@@ -11,6 +11,8 @@ function jwtSecret() {
     if (process.env.NODE_ENV === 'test') return 'test-secret';
     const s = required('JWT_SECRET');
     if (s.length < 32) throw new Error('JWT_SECRET tem de ter pelo menos 32 caracteres (gerar com: openssl rand -hex 32)');
+    // o valor do .env.example está no GitHub: com ele qualquer pessoa assinava tokens válidos
+    if (s.startsWith('muda-')) throw new Error('JWT_SECRET ainda tem o valor do .env.example (gerar com: openssl rand -hex 32)');
     return s;
 }
 

@@ -65,7 +65,8 @@ x-worker: &worker
 # Formam o cluster sozinhos no arranque (infra/rabbitmq/nextbid.conf).
 # Para isso precisam todos do mesmo cookie Erlang, que vem do .env.
 x-rabbitmq: &rabbitmq
-  image: rabbitmq:4.1-management-alpine
+  build: ./infra/rabbitmq   # rabbitmq:4.1-management-alpine + apk upgrade
+  image: nextbid-rabbitmq:4.1
   restart: unless-stopped
   environment:
     RABBITMQ_DEFAULT_USER: nextbid
@@ -89,7 +90,8 @@ x-rabbitmq: &rabbitmq
   networks: [ data ]
 
 x-pg: &pg
-  image: postgres:17-alpine
+  build: ./infra/postgres   # postgres:17-alpine + apk upgrade, sem gosu
+  image: nextbid-postgres:17
   restart: unless-stopped
   entrypoint: [ "sh", "-c", "tr -d '\\r' < /scripts/pg-node.sh > /tmp/pg-node.sh && exec bash /tmp/pg-node.sh \"$$@\"", "pg-node" ]
   command:
@@ -116,7 +118,7 @@ x-pg: &pg
     APP_DB_PASSWORD: ${DB_PASSWORD}
     # utilizador da IA (migração 003)
     IA_DB_USER: nextbid_ia
-    IA_DB_PASSWORD: ${IA_DB_PASSWORD:-muda-esta-password-ia}
+    IA_DB_PASSWORD: ${IA_DB_PASSWORD:?define IA_DB_PASSWORD no .env}
     PG_NODES: pg-primary,pg-replica1,pg-replica2
   healthcheck:
     test: [ "CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d nextbid" ]
@@ -130,7 +132,7 @@ services:
   # Gera o certificado HTTPS autoassinado na primeira vez (infra/nginx/certs).
   # Para gerar outro: apagar a pasta e fazer docker compose up -d.
   certs:
-    image: alpine:3.21
+    image: alpine:3.25
     restart: "no"
     volumes:
       - ./infra/nginx/certs:/certs
@@ -156,7 +158,8 @@ services:
   # Por omissão só abrem neste computador. Para outros aparelhos da mesma rede: NGINX_BIND=0.0.0.0 no .env
   # (para a turma, o link do Cloudflare Tunnel é o caminho certo).
   nginx: &nginx
-    image: nginx:1.28-alpine
+    build: ./infra/nginx   # nginx:1.30-alpine + apk upgrade
+    image: nextbid-nginx:1.30
     restart: unless-stopped
     ports:
       - "${NGINX_BIND:-127.0.0.1}:8080:443"
@@ -186,7 +189,7 @@ services:
   # Link público para a apresentação (Cloudflare Tunnel).
   # docker compose --profile publico up -d  e o link aparece em  docker compose logs cloudflared
   cloudflared:
-    image: cloudflare/cloudflared:2026.5.0
+    image: cloudflare/cloudflared:2026.12.0
     profiles: [ publico ]
     restart: unless-stopped
     # liga à entrada própria do túnel (8443). IP fixo: é o único em que o Nginx confia para o
