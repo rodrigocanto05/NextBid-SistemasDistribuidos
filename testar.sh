@@ -56,6 +56,17 @@ verifica "cabeçalhos de segurança (nosniff)" "curl -sk -D - -o /dev/null $URL/
 verifica "login errado recusado (401)" \
     "curl -sk -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{\"email\":\"ninguem@nextbid.pt\",\"password\":\"errada\"}' $URL/api/auth/login | grep -q 401"
 
+# um CF-Connecting-IP inventado na porta 8080 não muda o IP do cliente
+codigos=$(for i in $(seq 1 20); do
+    curl -sk -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -H "CF-Connecting-IP: 198.51.100.$i" \
+        -d '{"email":"ninguem@nextbid.pt","password":"errada"}' $URL/api/auth/login
+done)
+echo "$codigos" | grep -q 429 && ok "IP inventado (CF-Connecting-IP) não escapa ao limite de logins" \
+                              || erro "IP inventado (CF-Connecting-IP) escapa ao limite de logins"
+verifica "sem HSTS em localhost, mesmo com CF-Connecting-IP inventado" \
+    "! curl -skI -H 'CF-Connecting-IP: 1.2.3.4' $URL/frontend/html/pages/index.html | grep -qi strict-transport"
+verifica "porta do túnel (8443) não está aberta no computador" "! curl -sk --max-time 3 https://localhost:8443/"
+
 titulo "6. Teste completo da aplicação (registo, leilões, lances, fotos, chat...)"
 if docker compose exec -T api1 node scripts/smoke-test.js https://nginx > /tmp/nextbid-smoke.txt 2>&1; then
     ok "smoke test: $(grep -c '  ok ' /tmp/nextbid-smoke.txt) verificações passaram"

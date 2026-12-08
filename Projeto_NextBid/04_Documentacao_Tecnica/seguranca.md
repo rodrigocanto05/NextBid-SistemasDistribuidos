@@ -14,6 +14,7 @@
 | Alguém na mesma rede lê o tráfego (ex.: Wi-Fi público) | HTTPS em todo o site, só TLS 1.2 e 1.3. Um pedido em HTTP é redirecionado para HTTPS. No link público (Cloudflare Tunnel) também há HSTS. | `infra/nginx/nextbid.conf` |
 | Fuga da base de dados | Passwords guardadas com bcrypt (custo 10), que não se consegue reverter. Segredo do 2FA cifrado com AES-256-GCM, com a chave fora da base de dados. | `services/users.js`, `lib/cifra.js` |
 | Força bruta nas passwords | Máximo de 5 pedidos por segundo por IP nas rotas de autenticação (`/api/auth/`), com uma folga de 10; a partir daí o Nginx responde 429. | `infra/nginx/nextbid.conf` |
+| IP falsificado para fugir ao limite de logins ou sujar os registos (cabeçalho `CF-Connecting-IP` inventado) | O Nginx tem duas entradas. Nas portas 8080 e 8081 o IP é sempre o da ligação e o cabeçalho é ignorado. Só a entrada do túnel (porta 8443, que não está aberta no computador) aceita o cabeçalho, e só vindo do contentor `cloudflared`, que tem um IP fixo numa rede própria. As portas 8080 e 8081 só abrem no próprio computador (`NGINX_BIND`). | `infra/nginx/nextbid.conf`, `docker-compose.yml` |
 | Password roubada (ex.: phishing) | 2FA com códigos TOTP de 6 dígitos. Um código já usado não volta a servir e 5 códigos errados seguidos bloqueiam a verificação durante 15 minutos. | `services/twofa.js`, `lib/totp.js` |
 | Sessão roubada ou token alterado | Tokens JWT assinados (HS256), válidos 7 dias. Em cada pedido a API confirma na base de dados se o token não foi terminado. O logout revoga o token, o "terminar todas as sessões" e a mudança de password invalidam os tokens antigos. Mudar a password pede a password atual. | `lib/auth.js`, `services/tokens.js` |
 | Login a meio (só com a password) usado como sessão | Com 2FA, a password dá apenas um "desafio" de 5 minutos, que não abre nenhuma rota. | `lib/auth.js`, `routes/auth.js` |
@@ -48,6 +49,8 @@
 | Token com a assinatura alterada | "Token inválido." |
 | Utilizador normal numa rota de administrador | 403, "Apenas administradores." |
 | Login de um administrador dos dados de teste com `nextbid123` | 401; entra com a `ADMIN_PASSWORD` do `.env` |
+| 30 logins seguidos na porta 8080, cada um com um `CF-Connecting-IP` inventado diferente | Antes: nenhum 429 e o IP inventado aparecia nos registos. Agora: 429 como sem o cabeçalho, e o registo mostra o IP da ligação |
+| Pedido em `localhost` com um `CF-Connecting-IP` inventado | Antes: o browser recebia HSTS de um ano para `localhost`. Agora: sem HSTS |
 | Arrancar a API com a `DATA_ENC_KEY` de exemplo ou com a chave que esteve publicada | A API não arranca e explica como gerar uma chave |
 | Conta com a 2FA cifrada pela chave publicada, ao arrancar com uma chave nova | 2FA desativada, aviso nas notificações; o login volta a pedir só a password até a 2FA ser ativada de novo |
 | Login com `' or '1'='1` no email e na password | "Credenciais inválidas." |

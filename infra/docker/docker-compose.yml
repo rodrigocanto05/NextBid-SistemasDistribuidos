@@ -153,19 +153,23 @@ services:
 
   # Dois Nginx iguais: https://localhost:8080 e https://localhost:8081.
   # Se um cair, o site continua no outro.
+  # Por omissão só abrem neste computador. Para outros aparelhos da mesma rede: NGINX_BIND=0.0.0.0 no .env
+  # (para a turma, o link do Cloudflare Tunnel é o caminho certo).
   nginx: &nginx
     image: nginx:1.28-alpine
     restart: unless-stopped
     ports:
-      - "8080:443"
+      - "${NGINX_BIND:-127.0.0.1}:8080:443"
     volumes:
       - ./infra/nginx/nextbid.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./infra/nginx/nextbid_site.inc:/etc/nginx/conf.d/nextbid_site.inc:ro
       - ./infra/nginx/nextbid_proxy.inc:/etc/nginx/conf.d/nextbid_proxy.inc:ro
       - ./infra/nginx/certs:/etc/nginx/certs:ro
       - ./frontend:/usr/share/nginx/html/frontend:ro
       - uploads:/data/uploads:ro
       - ./infra/seed-uploads:/data/seed:ro
-    networks: [ edge ]
+    # "tunel": só o Nginx 1 e o cloudflared (porta 8443, a única que confia no CF-Connecting-IP)
+    networks: [ edge, tunel ]
     depends_on:
       certs:
         condition: service_completed_successfully
@@ -176,7 +180,8 @@ services:
   nginx2:
     <<: *nginx
     ports:
-      - "8081:443"
+      - "${NGINX_BIND:-127.0.0.1}:8081:443"
+    networks: [ edge ]
 
   # Link público para a apresentação (Cloudflare Tunnel).
   # docker compose --profile publico up -d  e o link aparece em  docker compose logs cloudflared
@@ -184,8 +189,12 @@ services:
     image: cloudflare/cloudflared:2026.5.0
     profiles: [ publico ]
     restart: unless-stopped
-    command: [ "tunnel", "--no-tls-verify", "--url", "https://nginx:443" ]
-    networks: [ edge ]
+    # liga à entrada própria do túnel (8443). IP fixo: é o único em que o Nginx confia para o
+    # CF-Connecting-IP (set_real_ip_from em infra/nginx/nextbid.conf)
+    command: [ "tunnel", "--no-tls-verify", "--url", "https://nginx:8443" ]
+    networks:
+      tunel:
+        ipv4_address: 10.253.253.2
     depends_on: [ nginx ]
 
   api1:
@@ -278,6 +287,13 @@ services:
 networks:
   edge:
   data:
+  # Rede do Cloudflare Tunnel: só o nginx e o cloudflared. Rede fixa para o cloudflared ter
+  # sempre o mesmo IP (10.253.253.2); os IPs automáticos ficam em .8 a .15.
+  tunel:
+    ipam:
+      config:
+        - subnet: 10.253.253.0/28
+          ip_range: 10.253.253.8/29
 
 volumes:
   pg-primary-data:

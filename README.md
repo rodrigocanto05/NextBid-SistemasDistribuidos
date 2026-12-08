@@ -188,7 +188,11 @@ Abrir o link que aparece (e `<link>/estado` ao lado) e seguir os passos 1 a 8 ac
 `docker compose kill/start api1` continuam a ser dados no portátil.
 
 - O link muda sempre que o contentor `cloudflared` é recriado: obtê-lo uns minutos antes de começar.
-- O túnel liga ao Nginx 1. Matar o `nginx` corta o link público (o Nginx 2 continua em `localhost:8081`).
+- O túnel liga ao Nginx 1, por uma entrada só dele (porta 8443, numa rede onde só estão o `nginx` e o
+  `cloudflared`). Só essa entrada aceita o IP do visitante que a Cloudflare envia; nas portas 8080 e 8081
+  um cabeçalho `CF-Connecting-IP` é ignorado, para ninguém fugir ao limite de logins inventando IPs.
+  Matar o `nginx` corta o link público (o Nginx 2 continua em `localhost:8081`).
+- As portas 8080 e 8081 só abrem no próprio computador. Para as abrir na rede local: `NGINX_BIND=0.0.0.0` no `.env`.
 - Enquanto o túnel estiver ligado, qualquer pessoa com o link entra no site com as contas de teste.
   Desligar no fim: `docker compose --profile publico stop cloudflared`.
 - Se a rede da sala bloquear o túnel, usar o hotspot do telemóvel.
