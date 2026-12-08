@@ -59,7 +59,7 @@ Requisitos: [Docker Desktop](https://www.docker.com/products/docker-desktop/) (m
 ```bash
 git clone https://github.com/rodrigocanto05/NextBid-SistemasDistribuidos.git
 cd NextBid-SistemasDistribuidos
-cp .env.example .env          # passwords de exemplo: só para uso local (trocar antes de expor o site)
+cp .env.example .env          # trocar pelo menos ADMIN_PASSWORD (a API recusa o valor de exemplo)
 docker compose up -d --build  # a primeira vez demora alguns minutos
 docker compose ps             # esperar ~1 min: tudo "Up" / "healthy"
 ```
@@ -72,8 +72,12 @@ docker compose ps             # esperar ~1 min: tudo "Up" / "healthy"
 | http://localhost:15672 | Consola do RabbitMQ no `rabbitmq1` (`15673` e `15674` para os outros nós; utilizador `nextbid`, password do `.env`) |
 | https://localhost:8080/ia/ | Painel da IA, só administradores (com o [NextBid-IA](https://github.com/rodrigocanto05/NextBid-IA) a correr) |
 
-Contas de teste (todas com a password **`nextbid123`**): `rodrigocanto@hotmail.com`,
-`rodrigodaibert@hotmail.com`, `mf2006@gmail.com`, `sandra@hotmail.com`, entre outras.
+Contas de teste com a password **`nextbid123`**: `sandra@hotmail.com` e as outras contas normais
+dos dados de teste. As contas de administrador (`rodrigocanto@hotmail.com`,
+`rodrigodaibert@hotmail.com`, `mf2006@gmail.com` e `dexpaulo@hotmail.com`) usam a password
+`ADMIN_PASSWORD` do `.env`: no arranque, a API substitui a `nextbid123` destas contas, porque essa
+password está neste README e o link do Cloudflare Tunnel é público. A página `/estado` e o painel da IA
+pedem uma destas contas.
 
 Parar: `docker compose down` (os dados ficam guardados).
 

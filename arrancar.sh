@@ -41,6 +41,7 @@ As passwords novas não iam bater certo com essa base de dados. Duas opções:
                  s/^IA_DB_PASSWORD=.*/IA_DB_PASSWORD=$(aleatorio 16)/;
                  s/^PG_ADMIN_PASSWORD=.*/PG_ADMIN_PASSWORD=$(aleatorio 16)/;
                  s/^PG_REPLICATION_PASSWORD=.*/PG_REPLICATION_PASSWORD=$(aleatorio 16)/;
+                 s/^ADMIN_PASSWORD=.*/ADMIN_PASSWORD=$(aleatorio 12)/;
                  s/^JWT_SECRET=.*/JWT_SECRET=$(aleatorio 32)/;
                  s/^DATA_ENC_KEY=.*/DATA_ENC_KEY=$(aleatorio 32)/;
                  s/^RABBITMQ_PASSWORD=.*/RABBITMQ_PASSWORD=$(aleatorio 16)/;
@@ -52,6 +53,11 @@ fi
 if ! grep -q '^RABBITMQ_ERLANG_COOKIE=' .env; then
     printf '\n# cookie Erlang do cluster RabbitMQ\nRABBITMQ_ERLANG_COOKIE=%s\n' "$(aleatorio 32)" >> .env
     echo "acrescentado RABBITMQ_ERLANG_COOKIE ao .env"
+fi
+if ! grep -q '^ADMIN_PASSWORD=' .env || grep -q '^ADMIN_PASSWORD=muda-' .env; then
+    sed -i.bak '/^ADMIN_PASSWORD=/d' .env && rm -f .env.bak
+    printf '\n# password das contas de administrador\nADMIN_PASSWORD=%s\n' "$(aleatorio 12)" >> .env
+    echo "acrescentado ADMIN_PASSWORD ao .env"
 fi
 valor() { grep "^$1=" .env | tail -1 | cut -d= -f2-; }
 
@@ -109,6 +115,7 @@ Pronto. Abre no browser (aceita o aviso do certificado, é autoassinado):
   https://localhost:8080/estado   estado da arquitetura
   https://localhost:8080/ia/      painel da IA (só administradores)
   http://localhost:15672          consola do RabbitMQ (utilizador nextbid, password RABBITMQ_PASSWORD do .env)
-Contas de teste: password nextbid123 (ex.: rodrigocanto@hotmail.com)
+Contas de teste: password nextbid123 (ex.: sandra@hotmail.com)
+Contas de administrador (rodrigocanto@hotmail.com, ...): password ADMIN_PASSWORD do .env
 Parar: docker compose down   (os dados ficam guardados)
 FIM

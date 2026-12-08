@@ -43,8 +43,10 @@ const notifTypes = async token => {
     ok(loginA.status === 'success' && loginA.token, 'login A');
     const bad = await call('POST', '/auth/login.php', { body: { email: emailA, password: 'errada123' } });
     ok(bad.http === 401, 'login com password errada -> 401');
-    const seed = await call('POST', '/auth/login.php', { body: { email: 'rodrigocanto@hotmail.com', password: PASSWORD } });
+    const seed = await call('POST', '/auth/login.php', { body: { email: 'sandra@hotmail.com', password: PASSWORD } });
     ok(seed.status === 'success', 'login de utilizador dos dados de teste');
+    const seedAdmin = await call('POST', '/auth/login.php', { body: { email: 'rodrigocanto@hotmail.com', password: PASSWORD } });
+    ok(seedAdmin.http === 401, 'admin dos dados de teste já não entra com a password pública -> 401');
     const A = loginA.token;
     const B = loginB.token;
     const C = loginC.token;

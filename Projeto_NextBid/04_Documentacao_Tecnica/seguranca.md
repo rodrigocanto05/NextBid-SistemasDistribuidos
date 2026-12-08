@@ -20,6 +20,7 @@
 | SQL injection | Todas as consultas são parametrizadas (`$1, $2…`); o texto do utilizador nunca entra no SQL. | `services/*.js` |
 | Clickjacking e páginas a "adivinhar" o tipo de ficheiro | Cabeçalhos `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff` e `Referrer-Policy`. | `infra/nginx/nextbid.conf` |
 | Upload de ficheiros perigosos | Só imagens JPEG, PNG e WEBP, até 5 MB (fotos dos leilões) ou 3 MB (foto de perfil). O Nginx nunca serve `.php`, `.js` ou `.html` da pasta de uploads. | `lib/uploads.js`, `infra/nginx/nextbid.conf` |
+| Alguém com o link público entra como administrador com a password dos dados de teste (`nextbid123`, que está no README) | As contas admin usam a `ADMIN_PASSWORD` do `.env`, diferente em cada instalação. No arranque, a API troca a password pública destas contas e invalida as sessões abertas com ela. A API não arranca sem uma `ADMIN_PASSWORD` com pelo menos 12 caracteres. | `services/admins.js`, `server.js` |
 | Utilizador normal a usar funções de administrador | O papel é verificado no servidor em cada pedido (não basta esconder o botão). O painel da IA também só aceita administradores. | `lib/auth.js`, `ia-fraude/servico/painel.py` |
 | Texto malicioso nos nomes (XSS) no painel da IA | O painel escapa todo o texto que vem da base de dados antes de o mostrar. | `ia-fraude/servico/painel.py` |
 | Um componente comprometido | Privilégio mínimo: a API usa um utilizador da base de dados que só lê e escreve dados (não cria nem apaga tabelas); a IA usa outro que só lê as colunas de que precisa. A consola do RabbitMQ só abre no próprio computador e a base de dados não tem portas abertas para fora do Docker. | `infra/postgres/init/03_grants.sh`, migração `003` |
@@ -45,6 +46,7 @@
 | Usar um token depois do logout | "Token inválido." |
 | Token com a assinatura alterada | "Token inválido." |
 | Utilizador normal numa rota de administrador | 403, "Apenas administradores." |
+| Login de um administrador dos dados de teste com `nextbid123` | 401; entra com a `ADMIN_PASSWORD` do `.env` |
 | Login com `' or '1'='1` no email e na password | "Credenciais inválidas." |
 | Pedir `.php` e `.js` na pasta de uploads | 403 |
 | Abrir o site em HTTP | Redirecionado para HTTPS (301) |

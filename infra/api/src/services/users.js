@@ -3,6 +3,7 @@
 const bcrypt = require('bcryptjs');
 const db = require('../db/pool');
 const { HttpError } = require('../lib/http');
+const admins = require('./admins');
 
 const BCRYPT_ROUNDS = 10;
 const emailInUse = () => new HttpError(400, 'Este email já está em uso.');
@@ -33,7 +34,8 @@ async function verifyCredentials(email, password) {
     // corre sempre o bcrypt: se o email não existir a resposta demora o mesmo,
     // por isso não dá para descobrir que emails têm conta pelo tempo de resposta
     const ok = await bcrypt.compare(password, u ? u.usr_password : DUMMY_HASH);
-    return u && ok ? u : null;
+    // admin com a password pública dos dados de teste: recusado (ver services/admins.js)
+    return u && ok && !admins.temPasswordPublica(u) ? u : null;
 }
 
 // utilizador completo (login com 2FA)
