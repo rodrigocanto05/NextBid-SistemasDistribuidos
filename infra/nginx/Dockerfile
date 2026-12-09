@@ -1,5 +1,5 @@
 # Nginx do NextBid. A 1.28 deixou de ser atualizada (a imagem tinha 34 vulnerabilidades críticas);
-# a 1.30 é a versão estável. A configuração entra por volume (docker-compose.yml).
+# a 1.30 é a versão estável. A configuração entra por volume (compose.yaml).
 # Atualizar com: docker compose build --pull
 FROM nginx:1.30-alpine
 

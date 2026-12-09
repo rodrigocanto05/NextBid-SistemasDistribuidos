@@ -5,7 +5,7 @@
 # O PostgreSQL só usa as passwords do .env quando cria a base de dados. Se o .env mudar depois
 # (uma password nova, um .env perdido e criado de novo), a API, as réplicas e a IA deixam de
 # conseguir entrar. Este script volta a pôr na BD as passwords do .env, que é a fonte da verdade.
-# Os valores vêm do ambiente do contentor (docker-compose.yml), não da linha de comandos, e o
+# Os valores vêm do ambiente do contentor (compose.yaml), não da linha de comandos, e o
 # psql liga-se pelo socket local, que não pede password dentro do contentor.
 set -Eeuo pipefail
 

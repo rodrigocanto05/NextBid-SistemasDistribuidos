@@ -21,7 +21,7 @@ RUN apk upgrade --no-cache \
 # da imagem oficial (o Docker Scout contava-o, embora o contentor já não o visse).
 FROM scratch
 COPY --from=oficial / /
-# o mesmo que a imagem oficial (o docker-compose.yml define o entrypoint e o comando)
+# o mesmo que a imagem oficial (o compose.yaml define o entrypoint e o comando)
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     LANG=en_US.utf8 \
     PG_MAJOR=17 \

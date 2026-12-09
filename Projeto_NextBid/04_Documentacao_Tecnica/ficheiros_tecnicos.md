@@ -30,7 +30,7 @@ As versões em alta resolução (JPEG, 3000 px ou mais) estão em `../02_Imagens
 | Base de dados | PostgreSQL 17 (1 principal + 2 réplicas) | Replicação síncrona: cada lance só é confirmado depois de pelo menos uma réplica o guardar. Failover automático: se o principal falhar, a réplica mais atualizada é promovida. |
 | Inteligência Artificial | 2 × serviço `ia-fraude` (Python) | Recebe cada lance por uma fila própria do RabbitMQ, classifica-o com um Isolation Forest e guarda os alertas no esquema `ia` do PostgreSQL. Painel só para administradores em `https://localhost:8080/ia/`. Código no repositório [NextBid-IA](https://github.com/rodrigocanto05/NextBid-IA). |
 
-Todos os componentes correm em contentores Docker (`infra/docker/docker-compose.yml`).
+Todos os componentes correm em contentores Docker (`compose.yaml`, na raiz do repositório).
 
 ### Decisões principais
 * **Replicação síncrona em vez de assíncrona:** preferimos perder alguns milissegundos em cada lance a arriscar perder lances já confirmados quando o principal falha. Com duas réplicas e a regra `ANY 1`, a falha de uma réplica não bloqueia as escritas.

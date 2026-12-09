@@ -1,4 +1,4 @@
-// Configuração lida das variáveis de ambiente (docker-compose.yml e .env).
+// Configuração lida das variáveis de ambiente (compose.yaml e .env).
 
 function required(name) {
     const v = process.env[name];
