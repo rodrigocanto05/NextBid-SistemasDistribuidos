@@ -249,13 +249,13 @@ docker compose exec -T api1 node scripts/stress-bids.js https://nginx 8 300 20
 
 | Pasta | Conteúdo |
 |---|---|
-| `compose.yaml` | Definição de todos os serviços. Fica na raiz porque o `docker compose` procura-o aqui e os caminhos são resolvidos a partir daqui |
-| `arrancar.sh`, `testar.sh` | Instalar/atualizar e verificar o sistema (correm na raiz) |
+| `compose.yaml` | Definição de todos os serviços |
+| `arrancar.sh`, `testar.sh` | Instalar/atualizar e verificar o sistema |
 | `frontend/` | Site (HTML, CSS, JavaScript), incluindo a página `/estado` |
 | `backend/` | API e workers em Node.js (Express, Socket.IO, RabbitMQ): o mesmo código e a mesma imagem, com arranques diferentes (`src/server.js` e `src/worker.js`) |
 | `infra/postgres/` | Arranque dos nós, esquema, dados de teste, migrações (incluindo o utilizador da IA), vigia de failover (`watchdog.sh`) e failover manual (`failover.sh`) |
 | `infra/nginx/` | Configuração dos Nginx (HTTPS, balanceamento pelas 2 APIs, deteção de falhas, painel da IA em `/ia/`); `certs/` é gerada no arranque |
 | `infra/rabbitmq/` | Configuração do cluster RabbitMQ (formação do cluster, partições, réplicas das filas quorum) |
-| `infra/seed-uploads/` | Imagens dos leilões de teste |
-| `.env.example` | Modelo das passwords e segredos; o `.env` real não vai para o Git |
+| `infra/seed-uploads/` | Imagens dos leilões implementadas para realizar testes  |
+| `.env.example` | Modelo das passwords e componentes confidenciais |
 | `Projeto_NextBid/` | Memória, relatórios e arquivo documental do projeto |
