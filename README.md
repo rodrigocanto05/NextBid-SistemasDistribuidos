@@ -165,6 +165,9 @@ do NextBid, sem mexer no caminho do lance:
 O painel dos alertas abre-se pelos Nginx, em HTTPS: **https://localhost:8080/ia/**. Só
 administradores (ex.: `rodrigocanto@hotmail.com`); um utilizador normal recebe "sem permissão".
 
+O `bash arrancar.sh` arranca também a IA, se a pasta `NextBid-IA` estiver ao lado desta, e cria-lhe o `.env`.
+Sem o script:
+
 ```bash
 # 1. NextBid a correr (nesta pasta). Base de dados criada antes da migração 003:
 docker compose exec -T pg-primary bash /scripts/migrate.sh
@@ -181,15 +184,16 @@ Instruções completas e testes no [README do NextBid-IA](https://github.com/rod
 
 Com o site e a página `/estado` abertos lado a lado:
 
-1. O `/estado` mostra a que servidor este browser está ligado (ex.: **Servidor 1 (api1)**).
+1. O `/estado` mostra a que servidor está ligado o WebSocket deste browser (ex.: **Servidor 1 (api1)**) e quantos pedidos foi atendendo cada API.
 2. No site, licitar num leilão.
 3. Ver o lance no **Histórico de licitações** do leilão.
 4. Matar o servidor 1: `docker compose kill api1`
-5. Em poucos segundos o `/estado` mostra **Servidor 2 (api2)**.
+5. Em poucos segundos o `/estado` mostra a `api1` em baixo e o WebSocket ligado ao **Servidor 2 (api2)**.
 6. Licitar de novo.
-7. O histórico mostra os dois lances, o do Servidor 1 e o do Servidor 2: a base de dados é partilhada e
+7. O histórico mostra os dois lances, o de antes e o de depois da falha: a base de dados é partilhada e
    replicada, por isso nenhum lance se perde com a queda do servidor.
-8. Ligar o servidor 1: `docker compose start api1` → o browser regressa ao **Servidor 1**.
+8. Ligar o servidor 1: `docker compose start api1` → a `api1` volta a aparecer UP e os pedidos voltam a ser
+   repartidos pelas duas (o WebSocket deste browser fica na `api2` até a página ser recarregada).
 
 ### Com endereço público (Cloudflare Tunnel)
 
@@ -226,9 +230,10 @@ Abrir o link que aparece (e `<link>/estado` ao lado) e seguir os passos 1 a 8 ac
 | Falha do principal da BD | `docker compose kill pg-primary` | Em ~10-20 s uma réplica é promovida a principal (timeline sobe) e as APIs passam a usá-la. Durante esse tempo os lances são recusados (modo só de leitura). | `docker compose start pg-primary` (volta como réplica) |
 | Falha de um Nginx | `docker compose kill nginx` | O site deixa de abrir em https://localhost:8080 e continua em https://localhost:8081 (é preciso iniciar sessão de novo nessa porta). | `docker compose start nginx` |
 | Falha dos workers | `docker compose kill worker1 worker2` | Os lances continuam; os eventos ficam na fila `notifications` até os workers voltarem. | `docker compose start worker1 worker2` |
-| Falha de um nó do RabbitMQ | `docker compose kill rabbitmq1` | Nada para: as filas quorum continuam nos outros 2 nós e quem estava ligado ao `rabbitmq1` liga a outro nó em ~1 s. | `docker compose start rabbitmq1` (volta a entrar no cluster) |
+| Falha de um nó do RabbitMQ | `docker compose kill rabbitmq1` | Nada para: as filas quorum continuam nos outros 2 nós e quem estava ligado ao `rabbitmq1` liga a outro nó em ~0,3 s. | `docker compose start rabbitmq1` (volta a entrar no cluster) |
 | Falha do RabbitMQ inteiro | `docker compose kill rabbitmq1 rabbitmq2 rabbitmq3` | Os lances continuam; os eventos ficam guardados no outbox (PostgreSQL) e são publicados por ordem quando o cluster volta. O tempo real fica só para os clientes da própria API (os outros apanham no polling). | `docker compose start rabbitmq1 rabbitmq2 rabbitmq3` |
 | Falha de uma instância da IA | `docker stop nextbid-ia-ia-fraude-1` | A outra instância continua a analisar os lances e o painel continua a abrir. | `docker start nextbid-ia-ia-fraude-1` |
+| Falha da IA inteira | na pasta do NextBid-IA: `docker compose kill` | O site não é afetado; os lances esperam na fila `ia-fraude` e o painel mostra "sem resposta". | `docker compose start` (a IA analisa os lances que ficaram na fila) |
 
 Para ver as decisões do failover da base de dados:
 
@@ -241,6 +246,7 @@ Testes automáticos e de carga (com o sistema a correr):
 ```bash
 docker compose exec -T api1 node scripts/smoke-test.js https://nginx
 docker compose exec -T api1 node scripts/stress-bids.js https://nginx 8 300 20
+docker compose exec -T api1 node scripts/bench-hot-auction.js https://nginx 20 1500 40 50   # leilão muito disputado
 ```
 
 ---

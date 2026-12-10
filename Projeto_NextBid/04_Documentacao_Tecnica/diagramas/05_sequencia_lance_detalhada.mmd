@@ -1,0 +1,47 @@
+%%{init: {"theme": "base", "themeVariables": {"fontFamily": "Inter", "primaryColor": "#e6ecfb", "primaryBorderColor": "#4a63b5", "lineColor": "#3b3f63", "noteBkgColor": "#fffbe6", "noteBorderColor": "#b39b2a"}, "sequence": {"mirrorActors": false}}}%%
+sequenceDiagram
+    title NextBid · Sequência de um lance
+    autonumber
+    actor B as Browser
+    participant N as Nginx
+    participant A as Servidor (api1/api2)
+    participant P as PostgreSQL principal
+    participant R as Réplica síncrona
+    participant RT as RabbitMQ (tempo real)
+    participant L as Servidor líder
+    participant MQ as RabbitMQ
+    participant W as Worker
+
+    rect rgb(238, 243, 255)
+    Note over B,R: Parte síncrona: o lance é confirmado ou recusado de imediato
+    B->>N: POST /api/bids (token JWT, valor)
+    N->>A: encaminha para uma das APIs, à vez
+    activate A
+    A->>P: BEGIN · bloqueia a linha do leilão (FOR NO KEY UPDATE)
+    A->>P: valida regras, lance mínimo e saldo
+    A->>P: INSERT bid · devolve o valor ao licitador anterior · debita o atual
+    A->>P: INSERT outbox (evento bid.placed) na mesma transação
+    A->>P: COMMIT
+    P->>R: envia o registo da transação (WAL)
+    R-->>P: confirma que gravou
+    P-->>A: COMMIT confirmado (lance seguro em 2 nós)
+    A-->>B: 200 · "Licitação aceite!"
+    A->>RT: publica bid:new (exchange nextbid.realtime)
+    deactivate A
+    RT->>B: cada API entrega o bid:new aos seus browsers (Socket.IO)
+    end
+
+    rect rgb(255, 247, 232)
+    Note over L,W: Parte assíncrona: efeitos secundários do lance, sem atrasar o licitador
+    L->>P: lê os eventos do outbox por publicar
+    L->>MQ: publica bid.placed (exchange nextbid.events)
+    L->>P: marca o evento como publicado
+    MQ->>W: entrega a mensagem (fila notifications)
+    activate W
+    W->>P: regista processed_event (evita repetir) · avisos · XP · mensagem no chat
+    W-->>MQ: ack (só depois do COMMIT)
+    W->>RT: publica chat:new
+    deactivate W
+    RT->>B: a mensagem aparece no chat do leilão
+    Note over L,W: Se o worker falhar antes do ack, o RabbitMQ entrega a mensagem a outro worker
+    end

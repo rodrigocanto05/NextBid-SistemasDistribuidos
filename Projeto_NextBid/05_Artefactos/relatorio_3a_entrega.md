@@ -41,7 +41,7 @@ O NextBid é uma plataforma web de leilões on-line. No semestre anterior corria
 - **autenticação de dois fatores** (TOTP), com o segredo cifrado na base de dados;
 - uma página **/estado**, que mostra o estado de todos os componentes em tempo real.
 
-Testámos a falha de cada componente: APIs, réplicas e principal da base de dados, Nginx, workers, nós do RabbitMQ e instâncias da IA. Em todos os casos o site continuou disponível e nenhum lance confirmado se perdeu.
+Testámos a falha de cada componente: APIs, réplicas e principal da base de dados, Nginx, workers, nós do RabbitMQ e instâncias da IA. Em todos os casos o site continuou disponível (na falha do principal da base de dados, só para leitura durante 10 a 20 s) e nenhum lance confirmado se perdeu. Num teste de carga, o sistema processou 1500 lances num só leilão em 2,3 s, sem erros.
 
 | 14 | 7 | 0 | ~1 s |
 |---|---|---|---|
@@ -258,9 +258,9 @@ A página **/estado** mostra em tempo real os dois Nginx, as APIs (estado, líde
 | 6. Recuperação | `docker compose start` na pasta da IA |
 | 7. Reposição da redundância | As duas instâncias voltaram a consumir às 13:41:16,31 e analisaram os 6 lances que estavam na fila (#96 a #101) em menos de 100 ms; o painel passou de 34 para 40 lances analisados |
 
-![Cenário 07b – IA de volta](../06_Dados_Investigacao/testes_de_falha/cenario07_ia/cenario07_ia_4_depois.png)
+![Cenário 07b – IA em baixo](../06_Dados_Investigacao/testes_de_falha/cenario07_ia/cenario07_ia_3_ia_em_baixo.png)
 
-*Figura 10 – Depois de a IA voltar, a rajada feita com a IA em baixo (lances #96 a #101) já aparece nos alertas.*
+*Figura 10 – Com a IA toda em baixo, o painel mostra "sem resposta"; os lances continuam a ser aceites e esperam na fila ia-fraude.*
 
 ### Testes automáticos e de carga
 
@@ -303,7 +303,7 @@ A "regra das rajadas" resolve o único tipo de fraude que o modelo apanhava mal:
 
 ![Painel da IA](../06_Dados_Investigacao/testes_de_falha/cenario07_ia/cenario07_ia_4_depois.png)
 
-*Figura 11 – Painel da IA em /ia/: cada alerta tem a pontuação, o motivo em texto e os botões para o administrador o rever.*
+*Figura 11 – Painel da IA em /ia/, depois de a IA voltar: a rajada feita com a IA em baixo (lances #96 a #101) já aparece nos alertas, cada um com a pontuação, o motivo e os botões de revisão.*
 
 ---
 

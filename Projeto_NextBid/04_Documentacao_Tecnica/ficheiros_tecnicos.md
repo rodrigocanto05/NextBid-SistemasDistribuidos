@@ -8,7 +8,7 @@ Esta pasta reúne a documentação técnica do sistema: arquitetura, diagramas U
 | `diagramas/02_casos_de_uso.svg` | Diagrama de casos de uso (UML) |
 | `diagramas/03_estrutura_base_dados.svg` | Estrutura da base de dados |
 | `diagramas/04_sequencia_lance_simples.svg` | Diagrama de sequência de um lance (UML), versão simples |
-| `diagramas/05_sequencia_lance_detalhada.svg` / `.png` | Diagrama de sequência de um lance (UML), versão detalhada |
+| `diagramas/05_sequencia_lance_detalhada.svg` / `.png` | Diagrama de sequência de um lance (UML), versão detalhada (fonte em Mermaid: `.mmd`) |
 | `modelo_de_faltas.md` | Modelo de faltas e cenários de falha testados |
 | `seguranca.md` | Segurança: ameaças, medidas, dados cifrados e testes |
 
