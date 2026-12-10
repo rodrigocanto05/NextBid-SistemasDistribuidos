@@ -1,12 +1,6 @@
 #!/usr/bin/env bash
-# Acerta as passwords guardadas no PostgreSQL com as do .env, no nó principal.
-# Uso: docker compose exec -T pg-primary bash /scripts/sincronizar-passwords.sh  (o arrancar.sh já o faz)
-#
-# O PostgreSQL só usa as passwords do .env quando cria a base de dados. Se o .env mudar depois
-# (uma password nova, um .env perdido e criado de novo), a API, as réplicas e a IA deixam de
-# conseguir entrar. Este script volta a pôr na BD as passwords do .env, que é a fonte da verdade.
-# Os valores vêm do ambiente do contentor (compose.yaml), não da linha de comandos, e o
-# psql liga-se pelo socket local, que não pede password dentro do contentor.
+# Põe na BD as passwords que estão no .env (o arrancar.sh já o faz).
+# Preciso porque o PostgreSQL só lê o .env quando a BD é criada.
 set -Eeuo pipefail
 
 PSQL=(psql -X -q -v ON_ERROR_STOP=1 --username "${POSTGRES_USER:-postgres}" --dbname "${POSTGRES_DB:-nextbid}")

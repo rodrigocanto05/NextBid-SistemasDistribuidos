@@ -1,4 +1,5 @@
-﻿window.NB = window.NB || {};
+﻿// Fotos do novo leilão: escolher, pré-visualizar e remover
+window.NB = window.NB || {};
 NB.NovoLeilao = NB.NovoLeilao || {};
 
 NB.NovoLeilao._files = [];
@@ -13,7 +14,7 @@ NB.NovoLeilao.initUpload = function () {
         e.target.value = '';
     });
 
-    // Expose remove function globally for onclick
+    // global para o onclick dos botões de remover
     window.nlRemovePhoto = removeAt;
 };
 

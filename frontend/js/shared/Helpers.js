@@ -1,4 +1,4 @@
-﻿// Shared helpers (API, formatting, escaping)
+﻿// Funções comuns: pedidos à API, formatação e escape de texto
 window.NB = window.NB || {};
 NB.BASE_URL = (function () {
     const { protocol, host, pathname } = window.location;

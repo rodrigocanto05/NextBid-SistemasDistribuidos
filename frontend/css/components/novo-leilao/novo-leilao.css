@@ -48,7 +48,7 @@
     letter-spacing: 0.03em;
 }
 
-/* Quick-duration chips */
+/* botões de duração rápida */
 .quick-dur {
     display: flex;
     flex-wrap: wrap;
@@ -80,7 +80,7 @@
     font-weight: 600;
 }
 
-/* Force native date/time pickers into our dark theme */
+/* seletores de data e hora com o tema escuro */
 input[type="date"].form-input,
 input[type="time"].form-input {
     color-scheme: dark;

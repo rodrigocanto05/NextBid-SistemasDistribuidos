@@ -1,4 +1,4 @@
-﻿// Auth helpers
+﻿// Sessão: token, utilizador e avatar
 window.NB = window.NB || {};
 
 NB.getCurrentUser = function () {

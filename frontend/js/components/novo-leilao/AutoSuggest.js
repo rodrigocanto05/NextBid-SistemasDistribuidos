@@ -1,4 +1,4 @@
-﻿// Keyword-based category auto-suggest
+﻿// Sugere a categoria a partir das palavras do título
 window.NB = window.NB || {};
 NB.NovoLeilao = NB.NovoLeilao || {};
 

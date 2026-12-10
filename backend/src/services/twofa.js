@@ -130,9 +130,7 @@ async function cifrarSegredosAntigos() {
     return rows.length;
 }
 
-// No arranque: um segredo cifrado com a chave que esteve publicada no .env.example está exposto
-// (quem tiver a BD gera os códigos). A 2FA desse utilizador é desativada e ele recebe um aviso
-// para a configurar de novo; o novo segredo já fica cifrado com a DATA_ENC_KEY desta instalação.
+// segredos cifrados com a chave que esteve publicada: desativa esse 2FA e avisa o utilizador
 async function anularSegredosExpostos() {
     const { rows } = await db.write("select usr_id, usr_2fa_secret from users where usr_2fa_secret like 'v1:%'");
     let n = 0;

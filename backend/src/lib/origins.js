@@ -1,6 +1,5 @@
-// Que sites podem chamar a API a partir do browser (CORS) e abrir o WebSocket.
-// O próprio site é sempre aceite (mesmo nome de servidor que o pedido: localhost,
-// ou o endereço do Cloudflare Tunnel). Outras origens só se estiverem em CORS_ORIGINS.
+// Que sites podem usar a API e o WebSocket (CORS).
+// O próprio site é sempre aceite; outros só se estiverem em CORS_ORIGINS.
 
 const config = require('../config');
 

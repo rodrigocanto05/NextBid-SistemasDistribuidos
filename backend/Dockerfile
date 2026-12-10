@@ -8,9 +8,8 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 COPY package.json package-lock.json ./
-# Depois de instalar as dependências, sai da imagem o npm (e o npx, o corepack e o yarn).
-# A API corre com "node" e não precisa deles, e eram a origem das vulnerabilidades que o
-# Docker Scout encontrava (cross-spawn, brace-expansion, pacote...), não o código do NextBid.
+# tira o npm, o npx, o corepack e o yarn da imagem: a API não precisa deles
+# e eram eles que tinham as vulnerabilidades encontradas pelo Docker Scout
 RUN npm ci --omit=dev && npm cache clean --force \
  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
            /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \

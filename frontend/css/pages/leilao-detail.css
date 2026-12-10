@@ -10,7 +10,7 @@
     padding: 24px 28px;
 }
 
-/* Back link */
+/* voltar */
 .la-back {
     display: inline-flex;
     align-items: center;
@@ -26,7 +26,7 @@
     color: var(--gold);
 }
 
-/* Status loading/error */
+/* a carregar / erro */
 .la-loading-state,
 .la-error-state {
     text-align: center;
@@ -39,7 +39,7 @@
     color: var(--danger);
 }
 
-/* Page header */
+/* cabeçalho */
 .la-header {
     margin-bottom: 24px;
 }
@@ -99,7 +99,7 @@
     align-items: start;
 }
 
-/* LiveCard */
+/* cartão ao vivo */
 .la-card {
     background: var(--bg-card);
     border: 1px solid var(--gold-soft);
@@ -194,7 +194,7 @@
     object-fit: cover;
 }
 
-/* Seller */
+/* vendedor */
 .la-seller {
     display: flex;
     align-items: center;
@@ -301,7 +301,7 @@
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
 }
 
-/* Thin animated gold stripe along the top edge */
+/* risca dourada animada no topo */
 .la-auction-panel::before {
     content: "";
     position: absolute;
@@ -346,7 +346,7 @@
     font-weight: 600;
 }
 
-/* "Live" pulsing dot prefix */
+/* ponto a piscar antes de "ao vivo" */
 .la-countdown-label::before {
     content: "";
     width: 7px;
@@ -368,7 +368,7 @@
     font-variant-numeric: tabular-nums;
 }
 
-/* Plain-text fallback (e.g. "Terminado") */
+/* só texto (ex.: "Terminado") */
 .la-countdown:not(.la-countdown--segments) {
     font-size: 1.4rem;
     font-weight: 700;
@@ -408,7 +408,7 @@
     transition: border-color var(--t-base), transform var(--t-fast), background var(--t-base);
 }
 
-/* Subtle inner highlight */
+/* brilho interior */
 .la-countdown__unit::after {
     content: "";
     position: absolute;
@@ -445,7 +445,7 @@
     white-space: nowrap;
 }
 
-/* Per-tick pulse (triggered by JS on value change) */
+/* pulso quando o valor muda */
 .la-countdown__unit.is-tick {
     animation: la-tile-pulse 0.6s ease-out;
 }
@@ -470,7 +470,7 @@
     100% { transform: translateY(0);    opacity: 1; }
 }
 
-/* Separator dots between tiles (decorative) */
+/* pontos entre os blocos */
 .la-countdown__sep {
     flex: 0 0 auto;
     width: 4px;
@@ -848,7 +848,7 @@
     text-align: right;
 }
 
-/* System message (auction lifecycle / bid events) */
+/* mensagens do sistema (lances, início e fim do leilão) */
 .la-msg--system {
     justify-content: center;
 }
@@ -880,7 +880,7 @@
     display: inline;
 }
 
-/* Chat footer */
+/* rodapé do chat */
 .la-chat__footer {
     padding: 10px 14px;
     border-top: 1px solid var(--gold-soft);

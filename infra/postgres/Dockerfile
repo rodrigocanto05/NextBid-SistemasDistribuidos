@@ -2,14 +2,8 @@
 # Atualizar com: docker compose build --pull
 FROM postgres:17-alpine AS oficial
 
-# 1. apk upgrade: correções do Alpine que a imagem oficial ainda não traz.
-# 2. musl e busybox (e os pacotes que vêm deles: musl-utils, busybox-binsh, ssl_client) do Alpine
-#    estável mais recente: a imagem oficial ainda está no Alpine 3.24, e a
-#    correção (CVE-2026-107891 no musl, CVE-2026-140044 no busybox) só existe no 3.25. Quando a
-#    imagem oficial mudar de Alpine, esta linha deixa de alterar alguma coisa.
-# 3. gosu -> su-exec: o gosu (em Go, só usado no arranque para passar a utilizador postgres) trazia
-#    4 vulnerabilidades críticas da biblioteca do Go. O su-exec faz o mesmo, em C; o
-#    docker-entrypoint.sh oficial continua a chamar "gosu" e recebe o su-exec.
+# correções de segurança: apk upgrade, musl e busybox do Alpine mais recente,
+# e o gosu (com vulnerabilidades do Go) trocado pelo su-exec, que faz o mesmo
 RUN apk upgrade --no-cache \
  && apk upgrade --no-cache --repository https://dl-cdn.alpinelinux.org/alpine/latest-stable/main \
         $(apk info | grep -E '^(musl|busybox)(-|$)|^ssl_client$') \

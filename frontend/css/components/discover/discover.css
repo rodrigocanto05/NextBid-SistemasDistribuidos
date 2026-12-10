@@ -93,7 +93,7 @@
         linear-gradient(180deg, rgba(11, 18, 32, 0.25) 0%, rgba(11, 18, 32, 0.72) 60%, rgba(11, 18, 32, 0.92) 100%);
 }
 
-/* Decorative shine that sweeps once on hover */
+/* brilho que passa uma vez com o rato por cima */
 .discover-tile::before {
     content: "";
     position: absolute;

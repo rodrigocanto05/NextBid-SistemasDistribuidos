@@ -14,7 +14,7 @@
 
 <body class="page">
 
-  <!-- NAVBAR -->
+  <!-- Barra de navegação -->
   <header class="navbar">
     <div class="navbar__inner">
       <a href="../index.html" class="navbar__brand">
@@ -60,11 +60,11 @@
     </div>
   </header>
 
-  <!-- MAIN -->
+  <!-- Conteúdo -->
   <main class="la-main">
     <div class="la-wrapper">
 
-      <!-- Back link -->
+      <!-- Voltar -->
       <a href="LeiloesAtivos.html" class="la-back">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
           <polyline points="15 18 9 12 15 6" />
@@ -72,18 +72,18 @@
         Voltar aos Leilões
       </a>
 
-      <!-- Loading state -->
+      <!-- A carregar -->
       <div id="la-loading" class="la-loading-state">
         <p>A carregar leilão…</p>
       </div>
 
-      <!-- Error state -->
+      <!-- Erro -->
       <div id="la-error" class="la-error-state" hidden></div>
 
-      <!-- CONTENT -->
+      <!-- Conteúdo -->
       <div id="la-content" hidden>
 
-        <!-- Page header -->
+        <!-- Cabeçalho -->
         <header class="la-header">
           <h1 class="la-header__title" id="la-title"></h1>
           <div class="la-header__meta">
@@ -97,13 +97,13 @@
           </div>
         </header>
 
-        <!-- Two-column grid -->
+        <!-- Duas colunas -->
         <div class="la-grid">
 
           <!-- Coluna da esquerda -->
           <div class="la-left">
 
-            <!-- Image gallery -->
+            <!-- Galeria de imagens -->
             <div class="la-gallery">
               <div class="la-gallery__main">
                 <img id="la-main-image" alt="Imagem do produto" />
@@ -111,7 +111,7 @@
               <div class="la-gallery__thumbs" id="la-thumbs"></div>
             </div>
 
-            <!-- Seller info -->
+            <!-- Vendedor -->
             <div class="la-card">
               <p class="la-card__title">Vendedor</p>
               <a id="la-seller-link" class="la-seller la-seller--link" href="#" title="Ver perfil do vendedor">
@@ -129,13 +129,13 @@
               </a>
             </div>
 
-            <!-- Description -->
+            <!-- Descrição -->
             <div class="la-card">
               <p class="la-card__title">Descrição</p>
               <p class="la-description" id="la-description"></p>
             </div>
 
-            <!-- Attributes (hidden if none) -->
+            <!-- Atributos (escondidos se não houver) -->
             <div class="la-card" id="la-attributes-section" hidden>
               <p class="la-card__title">Atributos</p>
               <table class="la-attrs-table">
@@ -148,7 +148,7 @@
           <!-- Coluna da direita -->
           <div class="la-right">
 
-            <!-- Auction stats + bid form -->
+            <!-- Dados do leilão e licitação -->
             <div class="la-auction-panel">
               <div class="la-auction-panel__header">
                 <p class="la-countdown-label">Termina em</p>
@@ -158,7 +158,7 @@
 
               <div class="la-auction-panel__body">
 
-                <!-- Stats grid -->
+                <!-- Números do leilão -->
                 <div class="la-bid-stats">
                   <div class="la-stat-item">
                     <p class="la-stat-item__label">Preço inicial</p>
@@ -178,7 +178,7 @@
                   </div>
                 </div>
 
-                <!-- State messages -->
+                <!-- Mensagens de estado -->
                 <p id="la-bid-required-auth" class="la-bid-info-msg" hidden>
                   <a href="../../auth/Login.html">Inicia sessão</a> para licitar neste leilão.
                 </p>
@@ -189,7 +189,7 @@
                   Este leilão já terminou — não aceita mais licitações.
                 </p>
 
-                <!-- Bid form -->
+                <!-- Formulário de licitação -->
                 <form id="la-bid-form" hidden>
                   <div class="la-balance-row">
                     <span>Saldo: <span class="la-balance-val" id="la-user-balance">—</span></span>
@@ -220,7 +220,7 @@
               </div>
             </div>
 
-            <!-- Real-time chat -->
+            <!-- Chat em tempo real -->
             <div class="la-chat">
               <div class="la-chat__header">
                 <span class="la-chat__title">Chat em Direto</span>
@@ -254,7 +254,7 @@
               </div>
             </div>
 
-            <!-- Bids history -->
+            <!-- Histórico de licitações -->
             <div class="la-card">
               <p class="la-card__title">
                 Histórico de licitações
@@ -265,7 +265,7 @@
               </ol>
             </div>
 
-            <!-- Owner actions -->
+            <!-- Ações do dono do leilão -->
             <div class="la-owner-card" id="la-owner-actions" hidden>
               <p class="la-owner-card__title">Gestão do leilão</p>
               <p class="la-owner-card__desc">Apenas visível para ti como dono deste leilão.</p>
@@ -275,7 +275,7 @@
               <p class="la-delete-msg" id="la-delete-msg" aria-live="polite"></p>
             </div>
 
-            <!-- Winner: rate seller -->
+            <!-- Vencedor: avaliar o vendedor -->
             <div class="la-owner-card" id="la-rate-section" hidden>
               <p class="la-owner-card__title">Avaliar Vendedor</p>
               <p class="la-owner-card__desc">Ganhaste este leilão. Deixa uma avaliação ao vendedor.</p>
@@ -286,12 +286,12 @@
             </div>
 
           </div>
-          <!-- end right column -->
+          <!-- fim da coluna da direita -->
         </div>
-        <!-- end grid -->
+        <!-- fim das colunas -->
 
       </div>
-      <!-- end content -->
+      <!-- fim do conteúdo -->
 
     </div>
   </main>
@@ -329,7 +329,7 @@
     </div>
   </footer>
 
-  <!-- Shared scripts -->
+  <!-- Scripts comuns -->
   <script src="../../../js/shared/Helpers.js?v=9"></script>
   <script src="../../../js/shared/Auth.js?v=8"></script>
   <script src="../../../js/components/wallet/Wallet.js?v=8"></script>
@@ -339,7 +339,7 @@
   <script src="../../../js/components/navbar/Navbar.js?v=8"></script>
   <script src="../../../js/components/cronometro/Cronometro.js?v=10"></script>
 
-  <!-- Page script -->
+  <!-- Script da página -->
   <script src="/socket.io/socket.io.min.js"></script>
   <script src="../../../js/shared/Realtime.js?v=1"></script>
   <script src="../../../js/pages/DetalheLeilao.js?v=9"></script>

@@ -1,4 +1,4 @@
-// Live auctions ticker bar
+// Faixa com os leilões ao vivo
 window.NB = window.NB || {};
 
 NB.initTicker = function () {

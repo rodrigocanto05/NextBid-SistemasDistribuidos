@@ -57,7 +57,7 @@
         hideSelector('.fab-stack');
         hideSelector('#modal-novo-leilao');
 
-        // Add a "back" hint at the top of the wrapper
+        // botão "voltar" no topo
         const wrapper = document.querySelector('.pf-wrapper');
         if (wrapper && !document.getElementById('pf-back-link')) {
             const back = document.createElement('a');
@@ -117,7 +117,7 @@
         const bal = Number(p.usr_balance ?? 0);
         setText('pf-balance', Math.round(bal).toLocaleString('pt-PT'));
 
-        // Only sync localStorage when looking at *our own* profile.
+        // só atualiza o localStorage no próprio perfil
         if (viewMode === 'own') {
             const stored = NB.getCurrentUser();
             if (stored && Number(stored.wallet ?? -1) !== bal) {
@@ -190,7 +190,7 @@
     }
 
     function renderXP(xp) {
-        // Simple level formula: level = floor(sqrt(xp/100)) + 1
+        // nível = floor(sqrt(xp/100)) + 1
         const level    = Math.floor(Math.sqrt((xp || 0) / 100)) + 1;
         const xpForCur = Math.pow(level - 1, 2) * 100;
         const xpForNxt = Math.pow(level, 2) * 100;
@@ -212,7 +212,7 @@
         const img = document.getElementById('pf-avatar-img');
         if (!img) return;
 
-        // Always fall back to the static placeholder if the URL fails.
+        // se a foto falhar, mostra o placeholder
         const placeholder = NB.defaultAvatarUrl();
         img.onerror = () => {
             img.onerror = null;

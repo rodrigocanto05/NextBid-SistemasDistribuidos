@@ -1,4 +1,5 @@
-﻿(function () {
+﻿// Página inicial: estatísticas, leilões em destaque e "Criar Leilão"
+(function () {
     const REFRESH_MS = 15000;
 
     document.addEventListener('DOMContentLoaded', () => {
@@ -12,7 +13,7 @@
         setInterval(loadFeatured, REFRESH_MS);
         setInterval(loadStats, REFRESH_MS);
 
-        // Mark intent to open "Criar Leilão" modal on the destination page
+        // a página de destino abre logo o "Criar Leilão"
         document.getElementById('discover-create-link')?.addEventListener('click', () => {
             try { sessionStorage.setItem('nb_open_novo', '1'); } catch (_) {}
         });

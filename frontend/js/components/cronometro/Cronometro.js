@@ -114,21 +114,21 @@ function _startSegmented(endTime, element) {
 
         const { y, d, h, m, s } = _breakdown(diff);
 
-        // Hide Anos tile + its separator when 0 years
+        // esconde os anos quando são 0
         const showYears = y > 0;
         refs.y.classList.toggle('is-hidden', !showYears);
         refs.sepY.classList.toggle('is-hidden', !showYears);
 
-        // Hide Dias tile + its separator when 0 days AND 0 years
+        // esconde os dias quando dias e anos são 0
         const showDays = showYears || d > 0;
         refs.d.classList.toggle('is-hidden', !showDays);
         refs.sepD.classList.toggle('is-hidden', !showDays);
 
-        // Urgent state: under 1 hour
+        // menos de 1 hora: a vermelho
         const urgent = !showYears && d === 0 && h === 0;
         element.classList.toggle('la-countdown--urgent', urgent);
 
-        // Years can grow large; pad days/hours/min/sec to 2 digits
+        // dias, horas, minutos e segundos sempre com 2 dígitos
         setUnit(refs.y, nums.y, String(y),    prev.y !== y);
         setUnit(refs.d, nums.d, _pad(d),      prev.d !== d);
         setUnit(refs.h, nums.h, _pad(h),      prev.h !== h);

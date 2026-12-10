@@ -483,7 +483,7 @@
             if (res.status === 'success') {
                 input.value = '';
                 input.style.height = 'auto';
-                pollChat(); // immediate refresh
+                pollChat(); // atualiza já
             } else {
                 msgEl.style.color = 'var(--danger)';
                 msgEl.textContent = res.message || 'Erro ao enviar.';

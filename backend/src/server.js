@@ -31,9 +31,7 @@ schema
     })
     .catch(e => log.warn(`2FA: verificação dos segredos no arranque falhou (${e.message})`));
 
-// tira a password pública (nextbid123) às contas de administrador dos dados de teste.
-// Repete enquanto não houver BD principal (ex.: arranque durante um failover). Até lá o
-// login já recusa essas contas com a password pública (users.verifyCredentials).
+// troca a password pública dos admins pela do .env (repete até haver BD principal)
 (async function protegerAdmins() {
     try {
         const emails = await admins.protegerContasAdmin();

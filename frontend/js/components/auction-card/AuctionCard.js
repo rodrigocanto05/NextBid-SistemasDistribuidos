@@ -1,4 +1,4 @@
-// Auction card builder (reusable for Home / Leiloes / MeusLeiloes)
+// Cartão de um leilão (página inicial, leilões e os meus leilões)
 window.NB = window.NB || {};
 
 NB._brokenWheel = `

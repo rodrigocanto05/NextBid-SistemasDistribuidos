@@ -98,7 +98,7 @@
     }
 }
 
-/* Image loading skeleton (shown under <img> while it downloads) */
+/* fundo animado enquanto a imagem carrega */
 .img-skeleton {
     position: absolute;
     inset: 0;

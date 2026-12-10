@@ -16,7 +16,7 @@
     gap: 20px;
 }
 
-/* Hero */
+/* topo */
 .pf-hero {
     background: var(--bg-card);
     border: 1px solid var(--gold-soft);
@@ -86,7 +86,7 @@
     margin-bottom: 14px;
 }
 
-/* XP bar */
+/* barra de XP */
 .pf-xp-row {
     display: flex;
     justify-content: space-between;
@@ -117,7 +117,7 @@
     transition: width 0.6s ease;
 }
 
-/* Meta */
+/* outros dados */
 .pf-meta {
     display: flex;
     flex-wrap: wrap;
@@ -145,7 +145,7 @@
     line-height: 1.6;
 }
 
-/* Ações do Hero */
+/* ações do topo */
 .pf-hero-actions {
     display: flex;
     flex-direction: column;
@@ -254,7 +254,7 @@
     color: var(--text-faint);
 }
 
-/* Tabs */
+/* separadores */
 .pf-tabs {
     background: var(--bg-card);
     border: 1px solid var(--gold-soft);
@@ -569,7 +569,7 @@
         align-items: center;
     }
 }
-/* Reviews list */
+/* avaliações */
 .pf-reviews-list {
     list-style: none;
     margin: 0;

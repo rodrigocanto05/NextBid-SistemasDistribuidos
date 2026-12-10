@@ -1,4 +1,4 @@
-﻿// Search + category filter wired to a list of auctions
+﻿// Pesquisa e filtro por categoria na lista de leilões
 window.NB = window.NB || {};
 
 NB.initFilterBar = function (onFilter) {

@@ -1,3 +1,4 @@
+// Sino das notificações na navbar (atualiza a cada 30 s)
 window.NB = window.NB || {};
 
 NB.Notifications = (function () {

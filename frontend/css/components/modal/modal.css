@@ -30,7 +30,7 @@
 .modal--sm { max-width: 420px; }
 .modal--compact { max-width: 480px; }
 
-/* Confirm dialog (logout, destructive actions) */
+/* janela de confirmação (sair, apagar) */
 .confirm-text {
     color: var(--text-soft);
     font-size: 0.95rem;
@@ -43,7 +43,7 @@
     gap: 10px;
 }
 
-/* Wallet modal grid */
+/* grelha da janela da carteira */
 .wallet-modal__sub { color: var(--text-muted); margin-bottom: 20px; font-size: 0.9rem; }
 .wallet-grid {
     display: grid;

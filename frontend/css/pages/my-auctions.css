@@ -22,7 +22,7 @@
     border: 1px solid rgba(231, 76, 60, .4);
 }
 
-/* Login Forms */
+/* formulários */
 .login-prompt {
     max-width: 480px;
     margin: 80px auto;
@@ -43,7 +43,7 @@
     margin-bottom: 20px;
 }
 
-/* Stat cards */
+/* cartões de estatísticas */
 .my-stats {
     max-width: 1400px;
     margin: 24px auto 28px;

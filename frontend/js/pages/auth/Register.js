@@ -1,3 +1,4 @@
+// Registo de uma conta nova
 document.getElementById('RegisterPage').addEventListener('submit', async function (e) {
     e.preventDefault();
 

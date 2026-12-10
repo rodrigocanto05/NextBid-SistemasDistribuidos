@@ -1,4 +1,4 @@
-﻿// Submit handler for new auction form
+﻿// Envio do formulário de novo leilão
 window.NB = window.NB || {};
 NB.NovoLeilao = NB.NovoLeilao || {};
 

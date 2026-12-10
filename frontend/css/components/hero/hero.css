@@ -83,7 +83,7 @@
     border-radius: var(--radius-full);
 }
 
-/* Prev/next arrows for the hero carousel */
+/* setas do carrossel do topo */
 .hero__arrow {
     position: absolute;
     top: 50%;

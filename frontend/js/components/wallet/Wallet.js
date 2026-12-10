@@ -43,7 +43,7 @@ NB.mountWalletModal = function () {
         const user = NB.getCurrentUser();
         if (!user) return;
         user.wallet = Number(newBalance);
-        delete user.token; // token lives in its own key
+        delete user.token; // o token fica numa chave à parte
         localStorage.setItem('user', JSON.stringify(user));
 
         NB.renderNavbar();
@@ -53,7 +53,7 @@ NB.mountWalletModal = function () {
             pfBal.textContent = Math.round(user.wallet).toLocaleString('pt-PT');
         }
 
-        // Refresh detail-page balance row, if present
+        // atualiza o saldo na página do leilão, se estiver aberta
         const laBal = document.getElementById('la-user-balance');
         if (laBal) laBal.textContent = NB.formatCurrency(user.wallet);
         const laBalStat = document.getElementById('la-user-balance-stat');
@@ -80,7 +80,7 @@ NB.mountWalletModal = function () {
                 return;
             }
 
-            // Refresh persisted balance from server (single source of truth)
+            // vai buscar o saldo ao servidor
             const bal = await NB.apiGet('/api/transactions/balance.php');
             const newBalance = Number(bal.balance ?? 0);
             refreshCachedBalance(newBalance);
@@ -141,7 +141,7 @@ NB.refreshWallet = async function () {
             localStorage.setItem('user', JSON.stringify(user));
         }
 
-        // Patch balance text in place
+        // atualiza o texto do saldo
         const balEl = document.querySelector('.user-card__balance');
         if (balEl) balEl.textContent = `💳 ${NB.formatCurrency(newBal)}`;
 
@@ -154,7 +154,7 @@ NB.refreshWallet = async function () {
         const laBalStat = document.getElementById('la-user-balance-stat');
         if (laBalStat) laBalStat.textContent = NB.formatCurrency(newBal);
 
-        // Patch navbar avatar in place
+        // atualiza a foto na navbar
         const navAvatar = document.querySelector('.user-card__avatar img');
         if (navAvatar) {
             const wantSrc = NB.avatarSrc(newPh);

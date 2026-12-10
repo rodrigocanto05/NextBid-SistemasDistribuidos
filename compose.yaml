@@ -1,8 +1,4 @@
-# NextBid: definição de todo o sistema distribuído (2 Nginx, 2 APIs, 2 workers,
-# PostgreSQL com 3 nós e cluster RabbitMQ com 3 nós).
-# Fica na raiz porque é aqui que o "docker compose" o procura e é a partir daqui que se
-# resolvem os caminhos (./backend, ./frontend, ./infra/...). O compose.override.yaml
-# (local, fora do Git) é juntado automaticamente por estar na mesma pasta.
+# NextBid: 2 Nginx, 2 APIs, 2 workers, PostgreSQL com 3 nós e cluster RabbitMQ com 3 nós.
 name: nextbid
 
 x-api: &api
@@ -66,9 +62,8 @@ x-worker: &worker
   networks: [ data ]
   depends_on: *rabbit-deps
 
-# Cluster RabbitMQ de 3 nós (rabbitmq1, rabbitmq2, rabbitmq3).
-# Formam o cluster sozinhos no arranque (infra/rabbitmq/nextbid.conf).
-# Para isso precisam todos do mesmo cookie Erlang, que vem do .env.
+# Cluster RabbitMQ de 3 nós. Juntam-se sozinhos no arranque (infra/rabbitmq/nextbid.conf)
+# e precisam todos do mesmo cookie Erlang, que vem do .env.
 x-rabbitmq: &rabbitmq
   build: ./infra/rabbitmq   # rabbitmq:4.1-management-alpine + apk upgrade
   image: nextbid-rabbitmq:4.1
@@ -158,10 +153,8 @@ services:
           -addext "extendedKeyUsage=serverAuth"
         echo "certificado HTTPS gerado em infra/nginx/certs/"
 
-  # Dois Nginx iguais: https://localhost:8080 e https://localhost:8081.
-  # Se um cair, o site continua no outro.
-  # Por omissão só abrem neste computador. Para outros aparelhos da mesma rede: NGINX_BIND=0.0.0.0 no .env
-  # (para a turma, o link do Cloudflare Tunnel é o caminho certo).
+  # Dois Nginx iguais (8080 e 8081): se um cair, o site continua no outro.
+  # Só abrem neste computador; para a rede local, NGINX_BIND=0.0.0.0 no .env.
   nginx: &nginx
     build: ./infra/nginx   # nginx:1.30-alpine + apk upgrade
     image: nextbid-nginx:1.30

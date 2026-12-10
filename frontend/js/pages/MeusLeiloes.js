@@ -1,3 +1,4 @@
+// Página "Os Meus Leilões": ativos, histórico e favoritos
 (function () {
     document.addEventListener('DOMContentLoaded', () => {
         NB.renderNavbar();

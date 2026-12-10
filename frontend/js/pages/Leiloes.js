@@ -1,4 +1,4 @@
-﻿// Todos os Leilões page wire-up
+﻿// Página "Todos os Leilões"
 (function () {
     let allAuctions = [];
     let getFilters;
@@ -31,12 +31,12 @@
 
         if (!shouldOpen) return;
 
-        // Defer one tick so all NB.NovoLeilao.* methods are guaranteed bound.
+        // espera um instante para os scripts do "Criar Leilão" estarem prontos
         setTimeout(() => {
             if (typeof NB.NovoLeilao?.openModal === 'function') {
                 NB.NovoLeilao.openModal();
             }
-            // Clean up the URL so a refresh won't re-open the modal
+            // limpa o URL para não abrir outra vez ao recarregar
             history.replaceState(null, '', window.location.pathname);
         }, 0);
     }

@@ -1,13 +1,5 @@
-// Contas de administrador dos dados de teste.
-//
-// O 02_seed.sql cria todas as contas com a password nextbid123, que está no README.
-// As contas normais podem ficar assim (servem para a turma experimentar o site), mas um
-// administrador com essa password, atrás do Cloudflare Tunnel, abre o /estado, o painel
-// da IA e as rotas de administração a quem tiver o link.
-//
-// No arranque, cada conta admin que ainda tenha a password dos dados de teste passa a ter
-// a ADMIN_PASSWORD do .env. A versão do token sobe, por isso as sessões abertas com a
-// password antiga deixam de valer. Uma conta cuja password já foi mudada não é tocada.
+// Os admins dos dados de teste vêm com a password pública nextbid123.
+// No arranque passam a ter a ADMIN_PASSWORD do .env e as sessões antigas deixam de valer.
 
 const bcrypt = require('bcryptjs');
 const db = require('../db/pool');
@@ -29,9 +21,7 @@ function lerPassword() {
 
 const PASSWORD = lerPassword();
 
-// true se for um admin que ainda tem a password pública dos dados de teste.
-// O login recusa estas contas, por isso a password pública nunca serve para entrar como
-// admin, mesmo antes de protegerContasAdmin() correr (ex.: arranque durante um failover).
+// true se for um admin que ainda tem a password pública (o login recusa-o)
 const temPasswordPublica = u => !!u && u.usr_role === 'admin' && u.usr_password === SEED_HASH;
 
 // devolve os emails das contas alteradas (lista vazia se já estava tudo protegido)

@@ -1,4 +1,4 @@
-/* ============ AUTH PAGE LAYOUT ============ */
+/* página de login e registo */
 .auth-page {
     min-height: calc(100vh - 160px);
     display: flex;
@@ -17,7 +17,7 @@
     box-shadow: var(--shadow-lg);
 }
 
-/* ============ HEADER ============ */
+/* cabeçalho */
 .auth-card__header {
     display: flex;
     flex-direction: column;
@@ -46,7 +46,7 @@
     font-size: 0.95rem;
 }
 
-/* ============ FORM ============ */
+/* formulário */
 .auth-card__form {
     display: flex;
     flex-direction: column;
@@ -87,7 +87,7 @@
 
 .form-group input::placeholder { color: var(--text-muted); }
 
-/* ============ ACTIONS ============ */
+/* botões */
 .auth-card__error {
     color: var(--danger);
     font-size: 0.85rem;
@@ -118,7 +118,7 @@
 }
 .auth-card__link a { color: var(--gold); }
 
-/* ============ OUTLINE BUTTON (navbar back) ============ */
+/* botão só com contorno (voltar, na navbar) */
 .btn--outline {
     background: transparent;
     border: 1px solid var(--gold-border);

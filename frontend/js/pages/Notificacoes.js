@@ -1,3 +1,4 @@
+// Página das notificações: todas e as dos favoritos
 (function () {
     document.addEventListener('DOMContentLoaded', () => {
         NB.renderNavbar();

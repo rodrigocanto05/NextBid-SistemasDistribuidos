@@ -1,4 +1,4 @@
-// Hero background carousel
+// Carrossel de imagens no topo da página inicial
 window.NB = window.NB || {};
 
 NB.HERO_IMAGES = [

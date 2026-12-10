@@ -1,3 +1,4 @@
+// Favoritos: guarda os ids em cache e liga/desliga o coração dos leilões
 window.NB = window.NB || {};
 
 NB.Favorites = (function () {

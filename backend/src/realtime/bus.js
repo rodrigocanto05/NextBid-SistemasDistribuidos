@@ -1,13 +1,6 @@
-// Tempo real entre processos pelo RabbitMQ (substitui o Redis).
-//
-// Exchange fanout "nextbid.realtime": cada API declara uma fila exclusiva sua,
-// ligada ao exchange, e entrega o que lá chega aos browsers ligados a ela.
-// Quem publica (as APIs e os workers) não precisa de saber quantas APIs há.
-//
-// A fila exclusiva vive no nó RabbitMQ a que a API está ligada. Se esse nó cair,
-// a fila desaparece com a ligação; a API liga a outro nó e declara outra.
-// Mensagens de tempo real não precisam de durabilidade: o que se perder durante
-// a troca de nó o browser recupera no polling seguinte.
+// Tempo real entre as APIs pelo RabbitMQ (exchange fanout nextbid.realtime).
+// Cada API tem uma fila sua e entrega o que lá chega aos seus browsers.
+// Se o nó cair, a API liga a outro e cria a fila de novo; o que se perder vem no polling.
 
 const config = require('../config');
 const log = require('../lib/log');

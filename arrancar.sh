@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
-# Arranca o NextBid (e a IA, se a pasta NextBid-IA estiver ao lado) no Docker Desktop.
-# Uso:  bash arrancar.sh            (no Windows: Git Bash)
-#       bash arrancar.sh --publico  (também o link público do Cloudflare Tunnel)
-#
-# Serve para uma instalação nova e para atualizar uma que já existe (depois de um git pull).
-# O .env é a fonte da verdade: o script preenche o que lá falta, acerta com ele as passwords
-# guardadas nos volumes (PostgreSQL e RabbitMQ) e aplica as migrações. Pode correr-se as vezes
-# que for preciso: não apaga dados.
+# Arranca o NextBid e a IA (se a pasta NextBid-IA estiver ao lado).
+# Uso: bash arrancar.sh  (com --publico liga também o link do Cloudflare)
+# Serve para instalar e para atualizar. Não apaga dados.
 set -euo pipefail
 
 cd "$(dirname "$0")"
@@ -35,7 +30,7 @@ definir() {
     rm -f "$tmp"
 }
 
-# 1. Docker -----------------------------------------------------------------
+# 1. Docker
 passo "1/7 Docker Desktop"
 command -v docker >/dev/null 2>&1 ||
     falha "o Docker não está instalado. Instala o Docker Desktop (https://www.docker.com/products/docker-desktop/) e corre o script outra vez."
@@ -53,7 +48,7 @@ if ! docker info >/dev/null 2>&1; then
 fi
 echo "Docker OK ($(docker version --format '{{.Server.Version}}'))"
 
-# 2. .env -------------------------------------------------------------------
+# 2. .env
 passo "2/7 Segredos (.env)"
 [ -f .env ] || { cp .env.example .env; echo ".env criado a partir do .env.example"; }
 
@@ -89,11 +84,11 @@ else
     echo ".env completo (mantido)"
 fi
 
-# 3. Contentores antigos ----------------------------------------------------
+# 3. Contentores antigos
 passo "3/7 Parar a versão anterior (os dados ficam)"
 docker compose --profile publico down --remove-orphans
 
-# 4. Imagens e dados: PostgreSQL e RabbitMQ ---------------------------------
+# 4. Imagens e dados: PostgreSQL e RabbitMQ
 passo "4/7 Imagens, base de dados e RabbitMQ"
 # --pull: imagens base mais recentes (correções de segurança). Sem rede, usa as que já existem.
 if ! docker compose --profile publico build --pull; then
@@ -125,7 +120,7 @@ for n in rabbitmq1 rabbitmq2 rabbitmq3; do
     fi
 done
 
-# 5. NextBid ----------------------------------------------------------------
+# 5. NextBid
 passo "5/7 Construir e arrancar o NextBid (a primeira vez demora alguns minutos)"
 docker compose ${PERFIL[@]+"${PERFIL[@]}"} up -d --build --remove-orphans
 
@@ -146,7 +141,7 @@ docker compose exec -T rabbitmq1 rabbitmq-diagnostics -q cluster_status 2>/dev/n
     | awk '/^Running Nodes/{f=1; next} f && /^rabbit@/{print "  " $0} f && /^[A-Z]/{exit}' \
     || echo "(não foi possível ler o estado do cluster)"
 
-# 6. IA ---------------------------------------------------------------------
+# 6. IA
 passo "6/7 Serviço de IA (NextBid-IA)"
 if [ -d "$IA" ]; then
     # o .env da IA tem de ter os mesmos valores do NextBid
@@ -161,7 +156,7 @@ else
     echo "Pasta $IA não encontrada: a IA fica desligada (o resto funciona)"
 fi
 
-# 7. Resumo -----------------------------------------------------------------
+# 7. Resumo
 passo "7/7 Estado"
 docker compose ${PERFIL[@]+"${PERFIL[@]}"} ps --format 'table {{.Name}}\t{{.Status}}'
 if [ -d "$IA" ]; then (cd "$IA" && docker compose ps --format 'table {{.Name}}\t{{.Status}}'); fi

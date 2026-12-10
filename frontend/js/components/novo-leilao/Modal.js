@@ -1,4 +1,4 @@
-// Open/close logic for the "Criar Leilão" modal
+// Abrir e fechar a janela "Criar Leilão"
 window.NB = window.NB || {};
 NB.NovoLeilao = NB.NovoLeilao || {};
 
@@ -70,7 +70,7 @@ NB.NovoLeilao.setDatetimeLimits = function () {
         syncHidden();
     };
 
-    // default: 24h from now
+    // por omissão: daqui a 24 h
     applyHours(24);
 
     dateEl.addEventListener('change', syncHidden);
