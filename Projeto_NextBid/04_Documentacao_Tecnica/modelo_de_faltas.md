@@ -84,7 +84,7 @@ Capturas e registos de cada teste em `../06_Dados_Investigacao/testes_de_falha/`
 6. **Recuperação:** `docker compose start api1`.
 7. **Reposição da redundância:** o servidor 1 volta a receber pedidos.
 
-Teste feito na 2.ª entrega, quando o Nginx mantinha cada browser no mesmo servidor. Agora os pedidos são repartidos pelas duas APIs, mas o mecanismo de deteção e de passagem para a outra API é o mesmo.
+Teste feito na 2.ª entrega, quando o Nginx mantinha cada browser no mesmo servidor. Agora os pedidos são repartidos pelas duas APIs, à vez, mas o mecanismo de deteção e de passagem para a outra API é o mesmo. A 10/12 confirmámos que, depois de `docker compose kill api1` e `start api1`, os pedidos voltam a ser repartidos pelas duas APIs.
 
 ### Cenário 02 – Falha de uma réplica da base de dados
 1. **Componente que falha:** `pg-replica2`.
@@ -117,16 +117,16 @@ Teste feito na 2.ª entrega, quando o Nginx mantinha cada browser no mesmo servi
 1. **Componente que falha:** `worker1` e `worker2`, com `docker compose kill worker1 worker2`.
 2. **Deteção:** o RabbitMQ deixa de ter consumidores na fila `notifications`; a página `/estado` mostra os workers em baixo e as mensagens à espera a subir.
 3. **Mecanismo que mantém o serviço:** o lance não depende dos workers. Os eventos ficam guardados na fila quorum.
-4. **Impacto nos utilizadores:** os lances são aceites normalmente; os avisos, o XP e a mensagem automática no chat só aparecem quando os workers voltam.
+4. **Impacto nos utilizadores:** os lances são aceites normalmente; os avisos, o XP e a mensagem automática no chat só aparecem quando os workers voltam. No teste, os 3 lances feitos durante a falha ficaram como 3 mensagens à espera na fila.
 5. **Perda de dados:** nenhuma.
 6. **Recuperação:** `docker compose start worker1 worker2`.
-7. **Reposição da redundância:** os workers tratam as mensagens que estavam à espera e a fila volta a 0.
+7. **Reposição da redundância:** os workers tratam as mensagens que estavam à espera e a fila volta a 0. No teste, os workers começaram a consumir às 13:30:08,80 e trataram as 3 mensagens até às 13:30:08,84.
 
 ### Cenário 06a – Falha de um nó do RabbitMQ
 1. **Componente que falha:** `rabbitmq1`, com `docker compose kill rabbitmq1`.
 2. **Deteção:** as ligações ao `rabbitmq1` caem (`ECONNRESET`) na `api1` e no `worker1`.
 3. **Mecanismo que mantém o serviço:** a `api1` e o `worker1` ligam-se ao `rabbitmq2`. As filas quorum continuam com 2 das 3 cópias (maioria).
-4. **Impacto nos utilizadores:** nenhum. A ligação voltou em cerca de 255 ms.
+4. **Impacto nos utilizadores:** nenhum. A ligação voltou em cerca de 255 ms (no teste de 10/12: perdida às 13:34:29,608 e refeita ao `rabbitmq2` às 13:34:29,864). Os lances feitos a seguir foram aceites e apareceram no chat em tempo real.
 5. **Perda de dados:** nenhuma mensagem confirmada.
 6. **Recuperação:** `docker compose start rabbitmq1`.
 7. **Reposição da redundância:** o nó volta a entrar no cluster e as filas voltam a ter 3 cópias.
@@ -137,16 +137,16 @@ Registo completo em `cenario06_rabbitmq/cenario06_rabbitmq_um_no_registo.txt`.
 1. **Componente que falha:** os 3 nós, com `docker compose kill rabbitmq1 rabbitmq2 rabbitmq3`.
 2. **Deteção:** as APIs, os workers e a IA perdem a ligação; a página `/estado` mostra o cluster em baixo e os eventos à espera no outbox.
 3. **Mecanismo que mantém o serviço:** o evento de cada lance é gravado no outbox, na mesma transação do lance.
-4. **Impacto nos utilizadores:** os lances são aceites; os avisos ficam atrasados. Um browser ligado à outra API vê os lances novos pelo polling, alguns segundos depois.
+4. **Impacto nos utilizadores:** os lances são aceites; os avisos ficam atrasados. O tempo real passa a funcionar só dentro de cada API ("só local" na página `/estado`); um browser ligado à outra API vê os lances novos pelo polling, alguns segundos depois. No teste, os 3 lances feitos com o cluster em baixo ficaram como 3 eventos por publicar no outbox.
 5. **Perda de dados:** nenhuma.
 6. **Recuperação:** `docker compose start rabbitmq1 rabbitmq2 rabbitmq3`.
-7. **Reposição da redundância:** a API líder publica os eventos do outbox, pela ordem em que foram criados, e o outbox volta a 0.
+7. **Reposição da redundância:** a API líder publica os eventos do outbox, pela ordem em que foram criados, e o outbox volta a 0. No teste, as APIs estiveram 73 s sem RabbitMQ e voltaram a ligar-se sozinhas assim que o cluster arrancou (13:37:28); a IA também voltou sozinha e analisou os 3 lances.
 
 ### Cenário 07a – Falha de uma instância da IA
 1. **Componente que falha:** uma das instâncias, com `docker stop nextbid-ia-ia-fraude-1`.
 2. **Deteção:** o RabbitMQ deteta a ligação perdida e volta a entregar à outra instância as mensagens que não tinham sido confirmadas.
 3. **Mecanismo que mantém o serviço:** a outra instância consome a mesma fila; os resultados estão no PostgreSQL, por isso o painel continua a abrir.
-4. **Impacto nos utilizadores:** nenhum. Uma rajada de lances feita durante a falha é marcada no painel.
+4. **Impacto nos utilizadores:** nenhum. No teste, a rajada de 6 lances feita durante a falha (lances #90 a #95) foi analisada pela outra instância à medida que chegava e ficou toda marcada no painel.
 5. **Perda de dados:** nenhuma.
 6. **Recuperação:** `docker start nextbid-ia-ia-fraude-1`.
 7. **Reposição da redundância:** as duas instâncias voltam a repartir os lances.
@@ -155,7 +155,7 @@ Registo completo em `cenario06_rabbitmq/cenario06_rabbitmq_um_no_registo.txt`.
 1. **Componente que falha:** as duas instâncias, com `docker compose stop` na pasta da IA.
 2. **Deteção:** a fila `ia-fraude` fica sem consumidores e as mensagens à espera sobem (página `/estado` ou consola do RabbitMQ).
 3. **Mecanismo que mantém o serviço:** o NextBid não depende da IA; os lances ficam na fila quorum `ia-fraude`.
-4. **Impacto nos utilizadores:** nenhum no site; o painel da IA dá 503 enquanto a IA estiver em baixo.
+4. **Impacto nos utilizadores:** nenhum no site; o painel da IA mostra "sem resposta" enquanto a IA estiver em baixo.
 5. **Perda de dados:** nenhuma.
 6. **Recuperação:** `docker compose start` na pasta da IA.
-7. **Reposição da redundância:** a IA analisa os lances que estavam na fila, pela ordem em que chegaram, e a fila volta a 0.
+7. **Reposição da redundância:** a IA analisa os lances que estavam na fila, pela ordem em que chegaram, e a fila volta a 0. No teste, as duas instâncias voltaram a consumir às 13:41:16,31 e analisaram os 6 lances à espera (#96 a #101) em menos de 100 ms.

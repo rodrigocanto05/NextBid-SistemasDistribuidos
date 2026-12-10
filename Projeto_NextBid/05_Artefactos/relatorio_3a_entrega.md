@@ -253,7 +253,7 @@ A página **/estado** mostra em tempo real os dois Nginx, as APIs (estado, líde
 | 1. Componente que falha | As duas instâncias da IA |
 | 2. Deteção | A fila `ia-fraude` fica sem consumidores e as mensagens à espera sobem |
 | 3. Mecanismo que mantém o serviço | O NextBid não depende da IA; os lances ficam na fila quorum `ia-fraude` |
-| 4. Impacto nos utilizadores | Nenhum no site; o painel da IA dá 503 enquanto a IA estiver em baixo |
+| 4. Impacto nos utilizadores | Nenhum no site; os lances foram aceites e esperaram na fila `ia-fraude`. O painel da IA mostra "sem resposta" enquanto a IA estiver em baixo |
 | 5. Perda de dados | Nenhuma |
 | 6. Recuperação | `docker compose start` na pasta da IA |
 | 7. Reposição da redundância | As duas instâncias voltaram a consumir às 13:41:16,31 e analisaram os 6 lances que estavam na fila (#96 a #101) em menos de 100 ms; o painel passou de 34 para 40 lances analisados |
