@@ -32,8 +32,8 @@ Todos os componentes correm em contentores Docker, com redundância em cada cama
 
 Mecanismos principais:
 
-- **Balanceamento:** cada Nginx reparte os pedidos pelas 2 APIs (`least_conn`: vai para a que
-  tem menos ligações abertas). Não há sessões fixas: as APIs não guardam estado e o tempo real
+- **Balanceamento:** cada Nginx reparte os pedidos pelas 2 APIs (round-robin: um pedido
+  para cada uma, à vez). Não há sessões fixas: as APIs não guardam estado e o tempo real
   passa pelo RabbitMQ. Se uma API falhar, fica 10 s de fora e a outra atende tudo.
 - **Cluster RabbitMQ:** 3 nós com as filas quorum replicadas (precisam de 2 nós em 3 para
   funcionar). As APIs, os workers e a IA conhecem os 3 nós e, se o seu cair, ligam a outro.
