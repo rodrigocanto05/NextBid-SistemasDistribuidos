@@ -10,6 +10,7 @@
     let chatTimer   = null;
     let lastChatId  = 0;
     let chatMsgCount = 0;
+    let lastBids    = []; // lista de lances mostrada (inclui o nosso enquanto está a confirmar)
 
     document.addEventListener('DOMContentLoaded', init);
 
@@ -26,11 +27,13 @@
 
         bidsTimer = setInterval(loadBids, BIDS_REFRESH_MS);
 
-        // tempo real: lances feitos noutra janela aparecem logo (o polling fica como reserva)
+        // tempo real: lances feitos noutra janela aparecem logo (o polling fica como reserva).
+        // O evento já traz o valor, o nome e o nº de lances: mostra-se logo, sem pedir nada à API.
+        // Antes cada lance fazia 3 pedidos (leilão + lances + chat) em cada browser a ver o leilão.
         if (NB.Realtime) {
             const refresh = () => { loadAuction(); loadBids(); pollChat(); };
             NB.Realtime.watchAuction(productId, {
-                onBid: refresh,
+                onBid: e => { applyBid(e); scheduleBidsSync(); },
                 onChat: () => pollChat(),
                 onClosed: refresh,
             });
@@ -244,26 +247,97 @@
             return;
         }
 
+        // UI otimista: o lance aparece já na lista ("a confirmar") e o preço sobe,
+        // sem esperar pela API. Se for recusado volta tudo ao que estava.
+        const submitBtn = e.submitter || e.target.querySelector('[type="submit"]');
+        if (submitBtn) submitBtn.disabled = true;
+        const before = { bids: lastBids.slice(), current: auction.current_bid, count: auction.bid_count };
+        applyBid({
+            amount,
+            bidder_id: currentUser?.id,
+            bidder_name: currentUser?.name || 'Tu',
+            created_at: new Date().toISOString(),
+            bid_count: Number(auction.bid_count || 0) + 1,
+        }, { pending: true });
+
+        const revert = () => {
+            auction.current_bid = before.current;
+            auction.bid_count = before.count;
+            renderBids(before.bids);
+            showPrice(before.current || auction.prd_start_price, before.count || 0);
+        };
+
         try {
             const res = await NB.apiPost('/api/bids/place.php', { product_id: productId, amount }, { auth: true });
             if (res.status === 'success') {
                 setFeedback(msgEl, res.message || 'Licitação aceite!', 'var(--success)');
+                confirmBid(amount);
 
                 if (typeof res.new_balance === 'number') {
                     syncBalance(res.new_balance);
                 }
-
-                await loadAuction();
-                await loadBids();
-                pollChat();
+                // acerto com o servidor em segundo plano (não bloqueia a página)
+                scheduleBidsSync();
             } else if (res.code === 'insufficient_funds') {
+                revert();
                 renderInsufficientFunds(msgEl, Number(res.balance ?? 0), Number(res.required ?? amount));
             } else {
+                revert();
                 setFeedback(msgEl, res.message || 'Licitação rejeitada.', 'var(--danger)');
+                loadBids(); // alguém licitou mais alto entretanto: mostra o valor certo
             }
         } catch {
+            revert();
             setFeedback(msgEl, 'Erro de rede.', 'var(--danger)');
+        } finally {
+            if (submitBtn) submitBtn.disabled = false;
         }
+    }
+
+    // Aplica um lance (nosso, otimista, ou de outro utilizador pelo tempo real) sem ir à API.
+    // Os valores dos lances são sempre crescentes, por isso o valor serve para evitar repetidos.
+    function applyBid(e, { pending = false } = {}) {
+        if (!auction) return;
+        const amount = Number(e.amount);
+        if (lastBids.some(b => Number(b.bid_amount) === amount)) {
+            confirmBid(amount); // é o nosso lance a voltar pelo tempo real
+            return;
+        }
+        if (amount <= Number(auction.current_bid || 0)) return; // evento atrasado
+        auction.current_bid = amount;
+        auction.bid_count = Number(e.bid_count || Number(auction.bid_count || 0) + 1);
+        showPrice(amount, auction.bid_count);
+        renderBids([
+            { bidder_id: e.bidder_id, bidder_name: e.bidder_name, bid_amount: amount, bid_created_at: e.created_at, pending },
+            ...lastBids,
+        ].slice(0, 50));
+    }
+
+    function confirmBid(amount) {
+        const b = lastBids.find(x => Number(x.bid_amount) === Number(amount));
+        if (b && b.pending) {
+            b.pending = false;
+            renderBids(lastBids);
+        }
+    }
+
+    function showPrice(current, count) {
+        setText('la-current-bid', NB.formatCurrency(current));
+        setText('la-bid-count', count || 0);
+        const input = document.getElementById('la-bid-amount');
+        if (!input || document.getElementById('la-bid-form').hidden) return;
+        const minBid = Number(current) + 1;
+        setText('la-min-bid', NB.formatCurrency(minBid));
+        input.min = minBid;
+        input.dataset.base = String(current);
+        if (Number(input.value) < minBid) input.value = minBid;
+    }
+
+    // vários lances seguidos dão um só pedido de acerto à API
+    let bidsSyncTimer = null;
+    function scheduleBidsSync() {
+        clearTimeout(bidsSyncTimer);
+        bidsSyncTimer = setTimeout(loadBids, 1500);
     }
 
     function syncBalance(newBal) {
@@ -311,11 +385,19 @@
         try {
             const data = await NB.apiGetCached(`/api/bids/get_by_auction.php?product_id=${productId}&limit=50`);
             if (data.status !== 'success') return;
-            renderBids(data.bids || []);
+            const bids = data.bids || [];
+            // não apaga um lance nosso que ainda está a ser confirmado
+            const pending = lastBids.filter(b => b.pending && !bids.some(x => Number(x.bid_amount) === Number(b.bid_amount)));
+            renderBids([...pending, ...bids]);
+            if (auction && bids.length && Number(bids[0].bid_amount) > Number(auction.current_bid || 0)) {
+                auction.current_bid = Number(bids[0].bid_amount);
+                showPrice(auction.current_bid, Math.max(Number(auction.bid_count || 0), bids.length));
+            }
         } catch {}
     }
 
     function renderBids(bids) {
+        lastBids = bids;
         const list  = document.getElementById('la-bids-list');
         const empty = document.getElementById('la-bids-empty');
         setText('la-bids-count', bids.length);
@@ -330,7 +412,7 @@
 
         bids.forEach((b, idx) => {
             const li = document.createElement('li');
-            li.className = 'la-bid-item';
+            li.className = 'la-bid-item' + (b.pending ? ' la-bid-item--pending' : '');
 
             const rankEl = document.createElement('span');
             rankEl.className = 'la-bid-item__rank' + (idx === 0 ? ' la-bid-item__rank--gold' : '');
@@ -340,7 +422,7 @@
             infoEl.className = 'la-bid-item__info';
             infoEl.innerHTML =
                 `<p class="la-bid-item__name">${NB.escHtml(b.bidder_name)}</p>` +
-                `<p class="la-bid-item__date">${formatDate(b.bid_created_at)}</p>`;
+                `<p class="la-bid-item__date">${b.pending ? 'a confirmar…' : formatDate(b.bid_created_at)}</p>`;
 
             const amtEl = document.createElement('span');
             amtEl.className = 'la-bid-item__amount';
@@ -360,12 +442,26 @@
         chatTimer = setInterval(pollChat, CHAT_POLL_MS);
     }
 
-    async function pollChat() {
+    // Uma leitura do chat de cada vez: o temporizador, o tempo real e o envio chamam isto ao
+    // mesmo tempo e, com o mesmo after_id, cada um acrescentava a mesma mensagem.
+    // Se pedirem durante uma leitura, faz-se só mais uma no fim (e quem pediu espera por ela).
+    let chatInFlight = null;
+    let chatAgain    = false;
+    function pollChat() {
+        if (chatInFlight) { chatAgain = true; return chatInFlight; }
+        chatInFlight = (async () => {
+            do { chatAgain = false; await fetchChat(); } while (chatAgain);
+        })().finally(() => { chatInFlight = null; });
+        return chatInFlight;
+    }
+
+    async function fetchChat() {
         try {
             const url = `/api/chat/get.php?product_id=${productId}&after_id=${lastChatId}`;
             const data = await NB.apiGet(url);
             if (data.status !== 'success') return;
-            const msgs = data.messages || [];
+            const after = lastChatId;
+            const msgs = (data.messages || []).filter(m => !after || Number(m.cht_id) > after);
             if (msgs.length) {
                 const append = lastChatId > 0;
                 renderChatMessages(msgs, append);
@@ -474,6 +570,31 @@
 
         msgEl.textContent = '';
 
+        // UI otimista: a mensagem aparece já (meio transparente) e a caixa fica livre.
+        // Quando a verdadeira chega pelo pollChat, a provisória sai.
+        const box = document.getElementById('la-chat-messages');
+        const empty = document.getElementById('la-chat-empty');
+        if (empty && box.contains(empty)) box.removeChild(empty);
+        const pendingEl = buildMessageEl({
+            user_id: currentUser?.id,
+            user_name: currentUser?.name || 'Tu',
+            user_photo: currentUser?.photo,
+            cht_content: content,
+            cht_created_at: new Date().toISOString(),
+        });
+        pendingEl.classList.add('la-msg--pending');
+        box.appendChild(pendingEl);
+        box.scrollTop = box.scrollHeight;
+        input.value = '';
+        input.style.height = 'auto';
+
+        const failed = text => {
+            pendingEl.remove();
+            if (!input.value) input.value = content; // devolve o texto para não se perder
+            msgEl.style.color = 'var(--danger)';
+            msgEl.textContent = text;
+        };
+
         try {
             const res = await NB.apiPost(
                 '/api/chat/send.php',
@@ -481,16 +602,13 @@
                 { auth: true }
             );
             if (res.status === 'success') {
-                input.value = '';
-                input.style.height = 'auto';
-                pollChat(); // atualiza já
+                await pollChat(); // traz a mensagem verdadeira
+                pendingEl.remove();
             } else {
-                msgEl.style.color = 'var(--danger)';
-                msgEl.textContent = res.message || 'Erro ao enviar.';
+                failed(res.message || 'Erro ao enviar.');
             }
         } catch {
-            msgEl.style.color = 'var(--danger)';
-            msgEl.textContent = 'Erro de rede.';
+            failed('Erro de rede.');
         }
     }
 

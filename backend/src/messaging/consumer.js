@@ -34,7 +34,8 @@ function createConsumer({ name, queue, prefetch, handlers, afterCommit }) {
                 [name, env.id],
             );
             if (!fresh.rowCount) return { duplicate: true };
-            const handler = handlers[env.type];
+            // só os handlers próprios (um tipo como "constructor" não pode chegar ao protótipo)
+            const handler = Object.hasOwn(handlers, env.type) ? handlers[env.type] : null;
             if (!handler) {
                 if (!unknownTypes.has(env.type)) log.warn(`${name}: tipo de evento sem handler (${env.type}); ignorado`);
                 unknownTypes.add(env.type);

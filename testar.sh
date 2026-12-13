@@ -15,7 +15,7 @@ titulo() { printf '\n\033[1m%s\033[0m\n' "$1"; }
 
 titulo "1. Contentores"
 for s in api1 api2 worker1 worker2 pg-primary pg-replica1 pg-replica2 rabbitmq1 rabbitmq2 rabbitmq3; do
-    estado=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q $s 2>/dev/null)" 2>/dev/null)
+    estado=$(docker inspect -f '{{.State.Health.Status}}' "$(docker compose ps -q "$s" 2>/dev/null)" 2>/dev/null)
     [ "$estado" = healthy ] && ok "$s healthy" || erro "$s está '${estado:-parado}'"
 done
 for s in nginx nginx2; do
@@ -29,7 +29,7 @@ verifica "HTTP na porta HTTPS é redirecionado" "curl -sk -o /dev/null -w '%{htt
 verifica "site abre"                         "curl -sfk -L $URL/ | grep -qi nextbid"
 
 titulo "3. Repartição pelas 2 APIs"
-inst=$(for i in $(seq 1 20); do curl -sk -D - -o /dev/null $URL/api/health | tr -d '\r' | awk -F': ' 'tolower($1)=="x-instance"{print $2}'; done | sort -u | tr '\n' ' ')
+inst=$(for i in $(seq 1 20); do curl -sk -D - -o /dev/null "$URL/api/health" | tr -d '\r' | awk -F': ' 'tolower($1)=="x-instance"{print $2}'; done | sort -u | tr '\n' ' ')
 case "$inst" in *api1*api2*) ok "20 pedidos repartidos por: $inst";; *) erro "pedidos só foram para: ${inst:-nenhuma}";; esac
 
 titulo "4. Cluster RabbitMQ"
@@ -60,7 +60,7 @@ verifica "login errado recusado (401)" \
 # 30 pedidos em paralelo: em série, um curl no Windows demora tanto que nunca passava dos 5 por segundo.
 codigos=$(for i in $(seq 1 30); do
     curl -sk -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -H "CF-Connecting-IP: 198.51.100.$i" \
-        -d '{"email":"ninguem@nextbid.pt","password":"errada"}' $URL/api/auth/login &
+        -d '{"email":"ninguem@nextbid.pt","password":"errada"}' "$URL/api/auth/login" &
 done; wait)
 echo "$codigos" | grep -q 429 && ok "IP inventado (CF-Connecting-IP) não escapa ao limite de logins" \
                               || erro "IP inventado (CF-Connecting-IP) escapa ao limite de logins"

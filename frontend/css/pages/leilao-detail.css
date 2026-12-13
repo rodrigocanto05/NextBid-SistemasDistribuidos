@@ -1171,3 +1171,9 @@
 .la-rate-textarea:focus { outline: none; border-color: var(--gold, #d4af37); }
 .la-rate-msg { font-size: 0.85rem; min-height: 1.2em; margin-bottom: 10px; }
 .la-rate-status { margin-top: 10px; font-size: 0.88rem; color: var(--gold, #d4af37); }
+
+/* lance ou mensagem enviados e ainda à espera da confirmação do servidor (UI otimista) */
+.la-bid-item--pending,
+.la-msg--pending {
+    opacity: 0.55;
+}

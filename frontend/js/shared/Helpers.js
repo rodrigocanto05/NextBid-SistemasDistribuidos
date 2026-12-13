@@ -36,7 +36,18 @@ NB.apiGet = async function (path) {
 };
 
 // GET com cópia local: se a API falhar mostra a última resposta e um aviso
-NB.apiGetCached = async function (path) {
+// Pedidos iguais ao mesmo tempo partilham a mesma resposta: na página inicial a Home e o
+// Ticker pediam os dois o get_active.php e iam duas vezes à API.
+// Quem recebe os dados não os deve alterar (é o mesmo objeto para todos).
+const apiGetEmCurso = new Map();
+NB.apiGetCached = function (path) {
+    if (apiGetEmCurso.has(path)) return apiGetEmCurso.get(path);
+    const p = apiGetCachedUmaVez(path).finally(() => apiGetEmCurso.delete(path));
+    apiGetEmCurso.set(path, p);
+    return p;
+};
+
+async function apiGetCachedUmaVez(path) {
     const key = `nb_cache:${path}`;
     const headers = {};
     const token = (NB.getCurrentUser && NB.getCurrentUser()?.token);
@@ -58,7 +69,7 @@ NB.apiGetCached = async function (path) {
         return cached.data;
     }
     throw new Error('Serviço indisponível');
-};
+}
 
 NB.showCachedNotice = function (ts) {
     if (document.getElementById('nb-cached-notice')) return;

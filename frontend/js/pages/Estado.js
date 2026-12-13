@@ -72,7 +72,7 @@
         .then(r => r.ok).catch(() => false)));
     $('#nginx-nodes').innerHTML = NGINX.map((n, i) =>
       `<tr><td>${n.name}${n.port === here ? ' <span class="muted">(esta página)</span>' : ''}</td>` +
-      `<td><a href="${location.protocol}//${host}:${n.port}/">${host}:${n.port}</a></td>` +
+      `<td><a href="${location.protocol}//${esc(host)}:${n.port}/">${esc(host)}:${n.port}</a></td>` +
       `<td>${st(res[i], res[i] ? 'UP' : 'DOWN')}</td></tr>`).join('');
     NGINX.forEach((n, i) => {
       if (prevNginx[n.name] !== undefined && prevNginx[n.name] !== res[i]) event(`${n.name} (porta ${n.port}): ${res[i] ? 'UP' : 'DOWN'}`);
@@ -90,9 +90,9 @@
     $('#apis').innerHTML = APIS.map(n => {
       const h = health[n];
       if (!h) return `<tr><td>${n}</td><td>${st(false, 'DOWN')}</td><td colspan="7">—</td></tr>`;
-      return `<tr><td>${n}</td><td>${st(true, 'UP')}</td><td>${esc(h.db_primary || '—')}</td><td>${h.db_timeline ?? '—'}</td>
-        <td>${st(h.db === 'up' ? true : h.db === 'read-only' ? null : false, h.db)}</td><td>${h.realtime ? st(h.realtime === 'up', h.realtime === 'up' ? 'RabbitMQ' : 'só local') : '—'}</td>
-        <td>${h.rabbitmq ? st(h.rabbitmq === 'up', h.rabbitmq === 'up' ? esc(h.rabbitmq_node || 'up') : h.rabbitmq) : '—'}</td><td>${h.job_leader ? 'sim' : ''}</td><td>${uptime(h.uptime_s)}</td></tr>`;
+      return `<tr><td>${n}</td><td>${st(true, 'UP')}</td><td>${esc(h.db_primary || '—')}</td><td>${esc(h.db_timeline ?? '—')}</td>
+        <td>${st(h.db === 'up' ? true : h.db === 'read-only' ? null : false, esc(h.db))}</td><td>${h.realtime ? st(h.realtime === 'up', h.realtime === 'up' ? 'RabbitMQ' : 'só local') : '—'}</td>
+        <td>${h.rabbitmq ? st(h.rabbitmq === 'up', h.rabbitmq === 'up' ? esc(h.rabbitmq_node || 'up') : esc(h.rabbitmq)) : '—'}</td><td>${h.job_leader ? 'sim' : ''}</td><td>${uptime(h.uptime_s)}</td></tr>`;
     }).join('');
   }
 
@@ -103,8 +103,8 @@
       const x = nodes[n];
       if (!cluster) return `<tr><td>${n}</td><td colspan="7">${st(null, 'sem dados')}</td></tr>`;
       if (!x || !x.up) return `<tr><td>${n}</td><td>${st(false, 'DOWN')}</td><td colspan="6">—</td></tr>`;
-      const role = x.role === 'principal' ? st(true, 'PRINCIPAL') : x.role === 'réplica' ? st(true, 'réplica') : st(null, x.role);
-      return `<tr><td>${n}</td><td>${role}</td><td>${x.timeline ?? '—'}</td><td>${esc(x.lsn)}</td><td>${esc(x.upstream || '—')}</td>
+      const role = x.role === 'principal' ? st(true, 'PRINCIPAL') : x.role === 'réplica' ? st(true, 'réplica') : st(null, esc(x.role));
+      return `<tr><td>${n}</td><td>${role}</td><td>${esc(x.timeline ?? '—')}</td><td>${esc(x.lsn)}</td><td>${esc(x.upstream || '—')}</td>
         <td>${esc(x.receiver || '—')}</td><td>${x.in_recovery ? bytes(x.lag_bytes) : '—'}</td><td>${x.in_recovery ? '—' : esc(x.sync || '0')}</td></tr>`;
     }).join('');
   }
@@ -130,9 +130,9 @@
     ].join('');
     $('#queues').innerHTML = (r?.queues || []).map(q => {
       const backlog = q.ready > 0 && q.consumers === 0 ? false : q.ready > 0 ? null : true;
-      const reps = q.replicas ? st(q.replicas.split('/')[0] === q.replicas.split('/')[1] ? true : null, q.replicas) : '—';
-      return `<tr><td>${esc(q.name)}</td><td>${esc(q.type)}</td><td>${esc(q.leader || '—')}</td><td>${reps}</td><td class="num">${st(backlog, q.ready)}</td><td class="num">${q.unacked}</td>
-        <td class="num">${q.name.endsWith('.dlq') ? q.consumers : st(q.consumers > 0, q.consumers)}</td><td class="num">${q.in_rate}</td><td class="num">${q.out_rate}</td></tr>`;
+      const reps = q.replicas ? st(q.replicas.split('/')[0] === q.replicas.split('/')[1] ? true : null, esc(q.replicas)) : '—';
+      return `<tr><td>${esc(q.name)}</td><td>${esc(q.type)}</td><td>${esc(q.leader || '—')}</td><td>${reps}</td><td class="num">${st(backlog, esc(q.ready))}</td><td class="num">${esc(q.unacked)}</td>
+        <td class="num">${q.name.endsWith('.dlq') ? esc(q.consumers) : st(q.consumers > 0, esc(q.consumers))}</td><td class="num">${esc(q.in_rate)}</td><td class="num">${esc(q.out_rate)}</td></tr>`;
     }).join('') || `<tr><td colspan="9" class="muted">sem filas (RabbitMQ em baixo?)</td></tr>`;
   }
 
@@ -146,7 +146,7 @@
       if (!r?.up) return `<tr><td>${n}</td><td>${st(false, 'DOWN')}</td><td>—</td></tr>`;
       const x = nodes[n];
       const up = !!x?.running;
-      return `<tr><td>${n}</td><td>${st(up, up ? 'UP' : 'DOWN')}</td><td>${up ? x.connections : '—'}</td></tr>`;
+      return `<tr><td>${n}</td><td>${st(up, up ? 'UP' : 'DOWN')}</td><td>${up ? esc(x.connections) : '—'}</td></tr>`;
     }).join('');
   }
 

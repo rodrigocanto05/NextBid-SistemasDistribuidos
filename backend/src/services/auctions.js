@@ -2,7 +2,7 @@
 
 const db = require('../db/pool');
 const { fail, fmtCr } = require('../lib/http');
-const { notifyOnce, chatSystem, MAIN_IMAGE, CURRENT_BID, BID_COUNT } = require('./common');
+const { chatSystem, MAIN_IMAGE, CURRENT_BID, BID_COUNT } = require('./common');
 const realtime = require('../realtime/socket');
 const outbox = require('../messaging/outbox');
 const events = require('../messaging/events');
@@ -143,12 +143,13 @@ async function create(data) {
             )
         ).rows[0].prd_id;
 
-        for (const [idx, path] of data.imagePaths.entries()) {
-            await c.query('insert into product_image (img_path, img_prd_id, img_is_primary) values ($1, $2, $3)', [
-                path,
-                productId,
-                idx === 0,
-            ]);
+        // todas as fotos num só INSERT (antes era uma ida à BD por foto, até 15)
+        if (data.imagePaths.length) {
+            await c.query(
+                `insert into product_image (img_path, img_prd_id, img_is_primary)
+                 select path, $2, ord = 1 from unnest($1::text[]) with ordinality as t(path, ord) order by ord`,
+                [data.imagePaths, productId],
+            );
         }
 
         await chatSystem(c, productId, `🎬 O leilão começou! Preço inicial: ${fmtCr(data.price)}`);
@@ -248,25 +249,22 @@ function closeOne(id) {
 }
 
 // avisa quem tem o leilão nos favoritos na última hora
+// Um só INSERT ... SELECT para todos os favoritos (antes eram 2 idas à BD por favorito).
+// A própria mensagem serve para não repetir o aviso em 24 h, como no notifyOnce.
 async function notifyFavoritesEnding() {
-    const rows = (
-        await db.read(
-            `select f.fav_usr_id, p.prd_id, p.prd_name
-               from product_favorite f join product p on f.fav_prd_id = p.prd_id
-              where p.prd_status = 'active' and p.prd_ends_at between now() and now() + interval '1 hour'`,
-        )
-    ).rows;
-    if (!rows.length) return 0;
-    let sent = 0;
-    await db.tx(async c => {
-        for (const r of rows) {
-            // a própria mensagem serve para não repetir o aviso
-            const msg = `O leilão favorito '${r.prd_name}' termina em menos de 1 hora!`;
-            const ok = await notifyOnce(c, r.fav_usr_id, msg, 'favorite_ending', msg);
-            if (ok) sent++;
-        }
-    });
-    return sent;
+    const { rowCount } = await db.write(
+        `insert into notifications (not_usr_id, not_message, not_type)
+         select f.fav_usr_id, m.msg, 'favorite_ending'
+           from product_favorite f
+           join product p on f.fav_prd_id = p.prd_id
+          cross join lateral (select format('O leilão favorito ''%s'' termina em menos de 1 hora!', p.prd_name) as msg) m
+          where p.prd_status = 'active' and p.prd_ends_at between now() and now() + interval '1 hour'
+            and not exists (
+                select 1 from notifications n
+                 where n.not_usr_id = f.fav_usr_id and n.not_type = 'favorite_ending'
+                   and n.not_message = m.msg and n.not_created_at >= now() - interval '24 hours')`,
+    );
+    return rowCount;
 }
 
 module.exports = { getActive, getById, getBySeller, getByWinner, create, cancel, closeExpired, notifyFavoritesEnding };

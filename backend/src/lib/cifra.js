@@ -6,6 +6,7 @@
 const crypto = require('crypto');
 
 const PREFIXO = 'v1:';
+const TAG_LEN = 16;
 
 // Chave que esteve no .env.example (commit fb0471d). Fica no histórico do Git para sempre,
 // por isso é pública: a API recusa-a e trata como expostos os segredos cifrados com ela.
@@ -28,7 +29,7 @@ const CHAVE = lerChave();
 
 function cifrar(texto, contexto) {
     const iv = crypto.randomBytes(12);
-    const c = crypto.createCipheriv('aes-256-gcm', CHAVE, iv);
+    const c = crypto.createCipheriv('aes-256-gcm', CHAVE, iv, { authTagLength: TAG_LEN });
     c.setAAD(Buffer.from(contexto));
     const dados = Buffer.concat([c.update(texto, 'utf8'), c.final()]);
     return PREFIXO + Buffer.concat([iv, c.getAuthTag(), dados]).toString('base64');
@@ -36,10 +37,11 @@ function cifrar(texto, contexto) {
 
 function decifrarCom(chave, valor, contexto) {
     const b = Buffer.from(valor.slice(PREFIXO.length), 'base64');
-    const d = crypto.createDecipheriv('aes-256-gcm', chave, b.subarray(0, 12));
+    // tag fixa em 16 bytes: sem isto o Node aceitava uma tag mais curta (mais fácil de forjar)
+    const d = crypto.createDecipheriv('aes-256-gcm', chave, b.subarray(0, 12), { authTagLength: TAG_LEN });
     d.setAAD(Buffer.from(contexto));
-    d.setAuthTag(b.subarray(12, 28));
-    return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
+    d.setAuthTag(b.subarray(12, 12 + TAG_LEN));
+    return Buffer.concat([d.update(b.subarray(12 + TAG_LEN)), d.final()]).toString('utf8');
 }
 
 // lança erro se o valor foi alterado ou se a chave está errada

@@ -1,6 +1,11 @@
 # Configuração comum às duas entradas do Nginx (incluída por nextbid.conf, dentro de cada server).
 # Cada server define antes a variável $nb_hsts.
 
+# HTTP/2: os ~35 ficheiros de cada página (o main.css puxa 24 @import) vão todos em paralelo
+# na mesma ligação, em vez de esperarem pelas 6 ligações do HTTP/1.1.
+# O Socket.IO continua a funcionar: o browser abre o WebSocket numa ligação HTTP/1.1 à parte.
+http2 on;
+
 # certificado gerado pelo serviço "certs"
 ssl_certificate     /etc/nginx/certs/nextbid.crt;
 ssl_certificate_key /etc/nginx/certs/nextbid.key;
@@ -73,8 +78,13 @@ location /ia/ {
 
 location /frontend/ {
     alias /usr/share/nginx/html/frontend/;
-    # sem cache
-    expires -1;
+    # com ?v=N fica em cache 7 dias; sem versão é sempre confirmado (ver $nb_static_cache)
+    add_header Cache-Control $nb_static_cache always;
+    # repetidos porque os add_header daqui anulam os do server
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    add_header Strict-Transport-Security $nb_hsts always;
 }
 
 # Imagens dos dados de demonstração (infra/seed-uploads/, só leitura)
@@ -91,6 +101,8 @@ location /backend/uploads/ {
 }
 
 location ~ ^/(backend/)?api/auth/ {
+    # as respostas do login levam o token: sem compressão aqui (evita ataques do tipo BREACH)
+    gzip off;
     limit_req zone=nextbid_auth burst=10 nodelay;
     limit_req_status 429;
     include /etc/nginx/conf.d/nextbid_proxy.inc;
