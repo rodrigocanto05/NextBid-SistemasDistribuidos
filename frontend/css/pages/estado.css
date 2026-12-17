@@ -8,7 +8,26 @@ td.num { text-align: right; }
 .down { color: red; }
 .warn { color: #b36b00; }
 .muted { color: #777; }
-#feed { max-height: 300px; overflow: auto; border: 1px solid #999; padding: 4px 8px; margin: 0 0 16px; }
+/* registo de eventos */
+.feed-box { max-height: 420px; overflow: auto; border: 1px solid #999; margin: 0 0 16px; }
+#feed-tab { width: 100%; margin: 0; }
+#feed-tab th { position: sticky; top: 0; background: #eee; }
+#feed-tab td { vertical-align: top; }
+#feed-tab td:nth-child(1), #feed-tab td:nth-child(2), #feed-tab td:nth-child(5) { white-space: nowrap; }
+#feed tr.aviso td:last-child { color: #b36b00; font-weight: bold; }
+#feed tr.erro td:last-child { color: #c62828; font-weight: bold; }
+#feed tr.novo { animation: novo 2s ease-out; }
+@keyframes novo { from { background: #fff3b0; } to { background: transparent; } }
+.tag { display: inline-block; padding: 0 6px; border-radius: 3px; color: #fff; font-size: 12px; }
+.tag.seguranca { background: #c62828; } .tag.lance { background: #1f6feb; } .tag.leilao { background: #8a3ffc; }
+.tag.carteira { background: #2e7d32; } .tag.conta { background: #00838f; } .tag.sistema { background: #555; }
+.tag.browser { background: #999; }
+.filtros { margin: 0 0 6px; }
+.filtros label { margin-right: 12px; cursor: pointer; }
+
+/* aviso de sessão sem permissões de administrador */
+.aviso { max-width: 900px; border: 2px solid #b36b00; background: #fff8e6; padding: 10px 14px; margin: 0 0 16px; }
+.aviso a.btn { display: inline-block; margin-top: 6px; padding: 4px 12px; background: #b36b00; color: #fff; text-decoration: none; border-radius: 4px; }
 pre { margin: 0 0 16px; }
 .hint { max-width: 900px; color: #555; margin: 0 0 12px; }
 

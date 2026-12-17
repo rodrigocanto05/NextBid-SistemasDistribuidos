@@ -6,7 +6,10 @@ const log = require('../lib/log');
 
 async function tick() {
     const closed = await auctions.closeExpired();
-    if (closed) log.info(`fechei ${closed} leilão(ões)`);
+    if (closed) {
+        log.info(`fechei ${closed} leilão(ões)`);
+        require('../lib/audit').registar('leilao', `${closed} leilão(ões) fechado(s) pela líder`);
+    }
     await auctions.notifyFavoritesEnding();
 }
 

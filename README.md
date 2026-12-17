@@ -195,6 +195,24 @@ Com o site e a página `/estado` abertos lado a lado:
 8. Ligar o servidor 1: `docker compose start api1` → a `api1` volta a aparecer UP e os pedidos voltam a ser
    repartidos pelas duas (o WebSocket deste browser fica na `api2` até a página ser recarregada).
 
+### Registo de eventos (auditoria) no `/estado`
+
+A base de dados, o RabbitMQ, as filas e o registo de eventos só aparecem com **sessão de administrador**
+(contas `admin` dos dados de teste, com a `ADMIN_PASSWORD` do `.env`). Sem ela, o `/estado` mostra um aviso
+com o botão **Entrar como administrador**, que volta ao `/estado` depois do login.
+
+O registo junta o que fazem as 2 APIs e os 2 workers (tabela `audit_log`, migração `004_auditoria.sql`):
+
+| Tipo | Exemplos |
+|---|---|
+| Segurança | login (de admin em destaque), login falhado, 2FA, logout, mudança de password, acesso negado (401/403) |
+| Lance | lance aceite, lance recusado (com o motivo), lance repetido ignorado (idempotência) |
+| Leilão / Carteira / Conta | leilão criado, cancelado ou fechado pela líder, mensagens no chat, depósitos, contas novas |
+| Sistema | API/worker a arrancar e a terminar, nova líder, BD principal (failover e timeline), RabbitMQ em baixo e de volta |
+
+Durante o failover da BD os eventos ficam em memória e são gravados quando há novo principal, com a hora
+original. Cada evento diz que instância o registou (`api1`, `worker2`...). Guardam-se 7 dias.
+
 ### Com endereço público (Cloudflare Tunnel)
 
 Para a demonstração se ver fora do `localhost` (no projetor e nos telemóveis da turma), o sistema continua

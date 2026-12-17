@@ -8,7 +8,8 @@ const outbox = require('../messaging/outbox');
 const { brokerStatus } = require('../messaging/status');
 const config = require('../config');
 const { requireAuth } = require('../lib/auth');
-const { HttpError } = require('../lib/http');
+const { HttpError, int } = require('../lib/http');
+const audit = require('../lib/audit');
 
 const router = express.Router();
 
@@ -61,6 +62,23 @@ router.get('/cluster', requireAuth, requireAdmin, async (req, res) => {
         rabbitmq: broker,
         outbox: pending,
     });
+});
+
+// registo de auditoria para a página /estado (só administradores)
+// ?after=<id>: só os eventos novos desde a última vez
+router.get('/cluster/events', requireAuth, requireAdmin, async (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+        const after = Math.max(int(req.query.after, 0), 0);
+        const { eventos, porGravar } = await audit.listar(after, after ? 500 : 200);
+        res.json({ status: 'success', instance: config.instanceId, events: eventos, pending: porGravar });
+    } catch (err) {
+        // sem BD nenhuma: mostra só o que esta instância ainda tem por gravar
+        if (err instanceof HttpError) {
+            return res.json({ status: 'success', instance: config.instanceId, events: [], pending: audit.porGravar(), db: 'down' });
+        }
+        next(err);
+    }
 });
 
 module.exports = router;

@@ -49,7 +49,10 @@ document.getElementById('login-2fa-voltar').addEventListener('click', () => volt
 function iniciarSessao(data) {
     localStorage.setItem('token', data.token);
     localStorage.setItem('user', JSON.stringify(data.user));
-    window.location.href = '../pages/index.html';
+    // ?next=estado: volta à página /estado (só destinos conhecidos, nunca um URL qualquer)
+    const destinos = { estado: '../pages/Estado.html' };
+    const next = new URLSearchParams(location.search).get('next');
+    window.location.href = destinos[next] || '../pages/index.html';
 }
 
 function mostrarPasso2() {

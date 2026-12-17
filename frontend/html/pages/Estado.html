@@ -12,6 +12,7 @@
 <body>
   <h1>NextBid — Estado do sistema</h1>
   <p id="meta">—</p>
+  <div id="admin-aviso" class="aviso" hidden></div>
 
   <h2>Servidor do WebSocket deste browser <small>(os pedidos HTTP são repartidos pelas 2 APIs)</small></h2>
   <div id="browser-srv" class="srv">—</div>
@@ -50,8 +51,14 @@
   <h2>Tempo real <small>(RabbitMQ, exchange nextbid.realtime + WebSocket)</small></h2>
   <table><tbody id="ws"><tr><td>Estado</td><td>—</td></tr></tbody></table>
 
-  <h2>Eventos</h2>
-  <ul id="feed"></ul>
+  <h2>Registo de eventos <small>(auditoria das 2 APIs e dos 2 workers, gravada no PostgreSQL, + o que este browser vê)</small></h2>
+  <div id="feed-filtros" class="filtros"></div>
+  <div class="feed-box">
+    <table id="feed-tab">
+      <thead><tr><th>Hora</th><th>Onde</th><th>Tipo</th><th>Quem</th><th>IP</th><th>Evento</th></tr></thead>
+      <tbody id="feed"></tbody>
+    </table>
+  </div>
 
   <h2>Testes de falha</h2>
   <pre id="cmds"></pre>

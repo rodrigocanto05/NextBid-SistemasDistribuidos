@@ -33,11 +33,73 @@
     if (!homeSrv && inst) homeSrv = inst;
   }
 
+  // ---- registo de eventos: auditoria do servidor (só admin) + eventos vistos por este browser
+  const CATS = { seguranca: 'Segurança', lance: 'Lance', leilao: 'Leilão', carteira: 'Carteira', conta: 'Conta', sistema: 'Sistema', browser: 'Este browser' };
+  const MAX_EVENTOS = 400;
+  const eventos = [];          // { at: Date, instance, categoria, nivel, ator, ip, texto, novo }
+  const vistos = new Set();    // uid dos eventos já mostrados
+  const ativos = new Set(Object.keys(CATS));
+  let ultimoId = 0;            // último aud_id recebido (o resto vem com ?after=)
+  let carregado = false;       // a 1.ª carga não pisca
+  let admin = null;            // null = ainda não se sabe
+
+  function addEvento(e, uid) {
+    if (uid) { if (vistos.has(uid)) return; vistos.add(uid); }
+    eventos.push({ ...e, at: new Date(e.at), novo: carregado });
+    eventos.sort((a, b) => b.at - a.at);
+    if (eventos.length > MAX_EVENTOS) eventos.length = MAX_EVENTOS;
+  }
+
+  function renderFeed() {
+    const hoje = new Date().toDateString();
+    $('#feed').innerHTML = eventos.filter(e => ativos.has(e.categoria)).map(e => {
+      const hora = e.at.toLocaleTimeString('pt-PT') + (e.at.toDateString() === hoje ? '' : ` ${e.at.toLocaleDateString('pt-PT')}`);
+      const cls = [e.nivel === 'aviso' || e.nivel === 'erro' ? e.nivel : '', e.novo ? 'novo' : ''].join(' ').trim();
+      return `<tr class="${cls}"><td>${hora}</td><td>${esc(e.instance)}</td><td><span class="tag ${esc(e.categoria)}">${esc(CATS[e.categoria] || e.categoria)}</span></td>` +
+        `<td>${esc(e.ator || '—')}</td><td>${esc(e.ip || '—')}</td><td>${esc(e.texto)}</td></tr>`;
+    }).join('') || `<tr><td colspan="6" class="muted">${admin === false ? 'O registo de auditoria só aparece com sessão de administrador.' : 'sem eventos'}</td></tr>`;
+    eventos.forEach(e => { e.novo = false; });
+  }
+
   function event(text) {
-    const li = document.createElement('li');
-    li.textContent = `${new Date().toLocaleTimeString('pt-PT')}  ${text}`;
-    $('#feed').prepend(li);
-    while ($('#feed').children.length > 100) $('#feed').lastChild.remove();
+    addEvento({ at: new Date(), instance: 'browser', categoria: 'browser', nivel: /DOWN|desligado|nenhum/.test(text) ? 'aviso' : 'info', texto: text });
+    renderFeed();
+  }
+
+  $('#feed-filtros').innerHTML = 'Mostrar: ' + Object.entries(CATS).map(([k, v]) =>
+    `<label><input type="checkbox" data-cat="${k}" checked> <span class="tag ${k}">${v}</span></label>`).join('');
+  $('#feed-filtros').addEventListener('change', ev => {
+    const c = ev.target.dataset.cat;
+    if (!c) return;
+    if (ev.target.checked) ativos.add(c); else ativos.delete(c);
+    renderFeed();
+  });
+
+  async function pollAuditoria() {
+    if (!admin) return;
+    const r = await getJson(`/api/cluster/events?after=${ultimoId}`, true).catch(() => null);
+    if (!r || r.status !== 200 || !r.j) return;
+    for (const e of r.j.events || []) {
+      ultimoId = Math.max(ultimoId, Number(e.id) || 0);
+      addEvento(e, e.uid);
+    }
+    for (const e of r.j.pending || []) addEvento(e, e.uid); // ainda por gravar (BD sem principal)
+    renderFeed();
+    carregado = true;
+  }
+
+  function renderAviso(status) {
+    const box = $('#admin-aviso');
+    if (status === 200) { box.hidden = true; return; }
+    let user = null;
+    try { user = JSON.parse(localStorage.getItem('user') || 'null'); } catch { user = null; }
+    const quem = user && localStorage.getItem('token')
+      ? `Tens sessão iniciada como <b>${esc(user.name)}</b> (${user.role === 'admin' ? 'administrador, mas a sessão já não é válida' : 'utilizador normal'}).`
+      : 'Não tens sessão iniciada neste browser.';
+    box.innerHTML = `<b>Base de dados, RabbitMQ, filas e registo de auditoria: só para administradores.</b><br>` +
+      `${quem} Inicia sessão com uma conta de administrador (a password é a ADMIN_PASSWORD do .env).<br>` +
+      `<a class="btn" href="../auth/Login.html?next=estado">Entrar como administrador</a>`;
+    box.hidden = false;
   }
 
   function bytes(b) {
@@ -260,8 +322,14 @@
     diff(health, cluster);
     render(health, cluster, !!cl);
     const semAcesso = cl && (cl.status === 401 || cl.status === 403);
+    if (cl && cl.status === 200) admin = true;
+    else if (semAcesso) admin = false;
+    if (cl && cl.status !== 0) renderAviso(cl.status);
     $('#meta').textContent = `Atualizado às ${new Date().toLocaleTimeString('pt-PT')}` +
-      (semAcesso ? ' · Base de dados e RabbitMQ só visíveis com sessão de administrador (inicia sessão no site)' : '');
+      (semAcesso ? ' · sem sessão de administrador: ver o aviso abaixo' : '') +
+      (cluster ? ` · /api/cluster respondido por ${cl.inst || '?'}` : '');
+    await pollAuditoria();
+    if (admin === false) renderFeed();
   }
 
   $('#btn-traffic').addEventListener('click', async () => {
@@ -286,7 +354,7 @@
       event('websocket desligado');
       setBrowserSrv(null);
     });
-    s.on('bid:new', e => event(`lance: leilão #${e.product_id}, ${e.amount} €, ${e.bidder_name}, via ${e.instance}`));
+    s.on('bid:new', e => { if (!admin) event(`lance: leilão #${e.product_id}, ${e.amount} €, ${e.bidder_name}, via ${e.instance}`); });
     s.on('auction:closed', e => event(`fecho: leilão #${e.product_id} (${e.status}), via ${e.instance}`));
   }
 

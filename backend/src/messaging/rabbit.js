@@ -92,6 +92,9 @@ class RabbitClient {
             const after = this.downSince ? ` (esteve em baixo ${Math.round((Date.now() - this.downSince) / 1000)} s)` : '';
             this.downSince = null;
             log.info(`RabbitMQ ligado ao nó ${node} (${this.name})${after}`);
+            require('../lib/audit').registar('sistema', `${this.name} ligado ao RabbitMQ (nó ${node})${after}`, {
+                nivel: after ? 'aviso' : 'info',
+            });
         } catch (err) {
             log.warn(`RabbitMQ: preparação do canal falhou: ${err.message}`);
             conn.close().catch(() => {}); // o 'close' agenda nova tentativa
@@ -102,6 +105,7 @@ class RabbitClient {
         if (!this.downSince) {
             this.downSince = Date.now();
             log.warn(`RabbitMQ indisponível (${reason}); a tentar de novo em segundo plano`);
+            require('../lib/audit').registar('sistema', `${this.name}: RabbitMQ indisponível (${reason}); a ligar a outro nó`, { nivel: 'erro' });
         }
     }
 

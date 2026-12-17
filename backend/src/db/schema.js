@@ -3,7 +3,7 @@
 const db = require('./pool');
 const log = require('../lib/log');
 
-const REQUIRED = ['outbox', 'processed_event', 'revoked_token'];
+const REQUIRED = ['outbox', 'processed_event', 'revoked_token', 'audit_log'];
 // colunas novas de migrações (002: 2FA)
 const REQUIRED_COLUMNS = ['users.usr_2fa_enabled'];
 

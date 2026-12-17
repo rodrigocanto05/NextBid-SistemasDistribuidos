@@ -16,6 +16,7 @@ let checking = false;
 async function drop(reason) {
     if (!client) return;
     log.warn(`deixei de ser a líder (${reason})`);
+    require('../lib/audit').registar('sistema', `deixou de ser a LÍDER (${reason})`, { nivel: 'aviso' });
     const c = client;
     client = null;
     lockedOn = null;
@@ -49,6 +50,7 @@ async function check() {
                 client = c;
                 lockedOn = where;
                 log.info(`sou a líder (lock em ${primary.host}): fecho de leilões e relay do outbox`);
+                require('../lib/audit').registar('sistema', `passou a ser a LÍDER (fecho de leilões e outbox; lock em ${primary.host})`);
                 return;
             }
         } catch {

@@ -11,6 +11,7 @@ const realtime = require('./realtime/socket');
 const publisher = require('./messaging/publisher');
 const jobs = require('./jobs');
 const { createApp } = require('./app');
+const audit = require('./lib/audit');
 const { ignoreUnhandledRejections, onShutdown } = require('./lib/process');
 
 ignoreUnhandledRejections();
@@ -45,9 +46,14 @@ schema
 publisher.start(); // ligação ao RabbitMQ
 jobs.start(); // tarefas do líder
 
-server.listen(config.port, () => log.info(`API a ouvir na porta ${config.port}`));
+server.listen(config.port, () => {
+    log.info(`API a ouvir na porta ${config.port}`);
+    audit.registar('sistema', 'API arrancou');
+});
 
 onShutdown(async () => {
+    audit.registar('sistema', 'API a terminar (paragem ordenada)', { nivel: 'aviso' });
+    await audit.gravar();
     await jobs.stop(); // larga a liderança
     await realtime.close();
     await new Promise(resolve => server.close(resolve));

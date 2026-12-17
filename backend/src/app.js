@@ -6,6 +6,7 @@ const log = require('./lib/log');
 const { errorHandler } = require('./lib/http');
 const routes = require('./routes');
 const { isAllowedOrigin } = require('./lib/origins');
+const audit = require('./lib/audit');
 
 function createApp() {
     const app = express();
@@ -48,7 +49,10 @@ function createApp() {
     app.use(express.json({ limit: '1mb' }));
     app.use(express.urlencoded({ extended: false, limit: '1mb' }));
 
-    // 5. rotas e erros
+    // 5. auditoria (logins, lances, acessos negados...: página /estado)
+    app.use('/api', audit.middleware());
+
+    // 6. rotas e erros
     app.use('/api', routes());
     app.use(errorHandler(log));
     return app;

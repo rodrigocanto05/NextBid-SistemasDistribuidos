@@ -141,10 +141,18 @@ class Database {
             if (isConnectionError(err)) this.invalidate();
         });
         log.info(`BD principal: ${node.host}:${node.port} (timeline ${node.timeline})`);
+        require('../lib/audit').registar('sistema', `BD principal: ${node.host} (timeline ${node.timeline})`, {
+            nivel: node.timeline > 1 ? 'aviso' : 'info',
+        });
     }
 
     invalidate() {
-        if (this.primary) log.warn(`ligação ao principal ${this.primary.host} perdida; a procurar novo principal`);
+        if (this.primary) {
+            log.warn(`ligação ao principal ${this.primary.host} perdida; a procurar novo principal`);
+            require('../lib/audit').registar('sistema', `perdeu a ligação ao principal ${this.primary.host}: a procurar novo principal (failover)`, {
+                nivel: 'erro',
+            });
+        }
         this.setPrimary(null);
     }
 
@@ -212,6 +220,7 @@ class Database {
                 const result = await this.replicaPool(node).query(text, params);
                 if (this.readOnlyFrom !== node.host || Date.now() - this.readOnlyAt > 30000) {
                     log.warn(`sem BD principal: leituras servidas por ${node.host} (modo só de leitura)`);
+                    require('../lib/audit').registar('sistema', `sem BD principal: modo só de leitura a partir de ${node.host}`, { nivel: 'erro' });
                 }
                 this.readOnlyFrom = node.host;
                 this.readOnlyAt = Date.now();

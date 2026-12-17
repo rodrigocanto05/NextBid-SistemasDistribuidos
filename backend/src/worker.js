@@ -12,6 +12,7 @@ const { assertTopology } = require('./messaging/topology');
 const { createConsumer } = require('./messaging/consumer');
 const notifications = require('./consumers/notifications');
 const { ignoreUnhandledRejections, onShutdown } = require('./lib/process');
+const audit = require('./lib/audit');
 
 ignoreUnhandledRejections();
 
@@ -50,9 +51,14 @@ db.start();
 schema.check();
 emitter.init();
 rabbit.start();
-health.listen(config.port, () => log.info(`worker pronto (health na porta ${config.port})`));
+health.listen(config.port, () => {
+    log.info(`worker pronto (health na porta ${config.port})`);
+    audit.registar('sistema', 'worker arrancou');
+});
 
 onShutdown(async () => {
+    audit.registar('sistema', 'worker a terminar (paragem ordenada)', { nivel: 'aviso' });
+    await audit.gravar();
     await consumer.stop(); // acaba as mensagens a meio
     await rabbit.close();
     await emitter.close();
